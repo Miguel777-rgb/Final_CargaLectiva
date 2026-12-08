@@ -516,7 +516,8 @@ describe("CU-001 · PlanDeCiclo.js y PlanDeCicloVista.html", () => {
     e.avanzar(20 * MIN);
     const m = datos(e, "planMantener", CICLO, "ING");
     assert.match(m.vence, ISO_PERU);
-    assert.equal(Date.parse(m.vence) - Date.parse(a.vence), 20 * MIN);
+    /* Las horas van con precisión de segundo: entre las dos llamadas el reloj real puede cruzar un segundo. */
+    assert.ok(Math.abs(Date.parse(m.vence) - Date.parse(a.vence) - 20 * MIN) <= 1000);
     e.avanzar(20 * MIN);
     assert.equal(datos(e, "planMantener", CICLO, "ING").vence, bloqueos(e)[0][4]);
     assert.deepEqual(datos(e, "planSalir", CICLO, "ING"), {});
@@ -909,7 +910,8 @@ describe("CU-001 · PlanDeCiclo.js y PlanDeCicloVista.html", () => {
     c.latido();
     assert.equal(c.ocupado, "mantener");
     await new Promise(r => setTimeout(r, 5));
-    assert.equal(Date.parse(c.doc.vence) - Date.parse(vence), 5 * MIN);
+    /* Precisión de segundo: entre abrir y el latido el reloj real puede cruzar un segundo. */
+    assert.ok(Math.abs(Date.parse(c.doc.vence) - Date.parse(vence) - 5 * MIN) <= 1000);
     assert.deepEqual([c.actividad, c.error], [false, "Hay una versión más nueva (v3…)."], "el latido no borra el error ni cuenta como actividad");
 
     e.avanzar(31 * MIN);
