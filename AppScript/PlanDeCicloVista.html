@@ -260,9 +260,10 @@
          ARRANQUE (Alpine lo llama solo, al crear el componente)
          ================================================================= */
       init() {
-        /* La primera vez que se muestra esta vista (botón de la barra o de Inicio cambia $store.nav.vista), pide la tabla.
-           ➡ SIGUE EN inicio(), justo abajo. ALPINE · navegación: $watch vigila $store.nav.vista. */
-        this.$watch("$store.nav.vista", v => { if (v === "plan" && !this.listo) this.inicio(); });
+        /* Cada vez que se muestra esta vista (botón de la barra o de Inicio cambia $store.nav.vista) con la tabla de carreras a
+           la vista, la pide de nuevo: así aparecen los ciclos y carreras que se agregaron en Configuración. Con un plan
+           abierto no se toca nada. ➡ SIGUE EN inicio(), justo abajo. ALPINE · navegación: $watch vigila $store.nav.vista. */
+        this.$watch("$store.nav.vista", v => { if (v === "plan" && !this.ocupado && (!this.listo || this.pantalla === "tabla")) this.inicio(); });
         if (Alpine.store("nav").vista === "plan") this.inicio();
         /* Si se cierra o recarga la pestaña con un plan en edición, intenta soltar el bloqueo sin esperar respuesta.
            📡 → SERVIDOR: PlanDeCiclo.js → planSalir. Si no alcanza a salir, el bloqueo vence solo a los 30 minutos.
@@ -295,7 +296,7 @@
           d = r.datos;
         } catch (e) { this.error = (e && e.message) || String(e); }
         finally { this.ocupado = ""; }
-        /* PASO 4 · La tabla se repinta sola (x-for="c in carreras"). listo = true: no se vuelve a pedir al volver a la vista.
+        /* PASO 4 · La tabla se repinta sola (x-for="c in carreras"). listo = true: ya hay datos en la tabla.
            ALPINE · x-for con datos del servidor. */
         if (d) Object.assign(this, { ciclos: d.ciclos, ciclo: d.ciclo, carreras: d.carreras, listo: true });
       },
@@ -748,7 +749,7 @@
         const normalizar = x => String(x).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
         return s.sel.filter(m => m !== s.p).map(m => {
           const dif = [];
-          if (normalizar(m.nombre) !== normalizar(s.p.nombre)) dif.push("otro nombre (\"" + m.nombre + "\")");
+          if (normalizar(m.nombre) !== normalizar(s.p.nombre)) dif.push("otro nombre ('" + m.nombre + "')");
           if (m.codigo !== s.p.codigo) dif.push("otro código");
           if (m.ht !== s.p.ht || m.hp !== s.p.hp || m.th !== s.p.th) dif.push("otras horas (HT " + m.ht + ", HP " + m.hp + ", TH " + m.th + ")");
           return dif.length ? m.carrera + " " + m.codigo + "-" + m.grupo + ": " + dif.join(", ") + "." : "";
@@ -803,7 +804,7 @@
         /* PASO 4 · Devuelve las mismas advertencias que muestra el diálogo (nombre, código u horas distintos al principal). */
         return miembros.filter(m => m !== p).map(m => {
           const dif = [];
-          if (normalizar(m.nombre) !== normalizar(p.nombre)) dif.push("otro nombre (\"" + m.nombre + "\")");
+          if (normalizar(m.nombre) !== normalizar(p.nombre)) dif.push("otro nombre ('" + m.nombre + "')");
           if (m.codigo !== p.codigo) dif.push("otro código");
           if (m.ht !== p.ht || m.hp !== p.hp || m.th !== p.th) dif.push("otras horas (HT " + m.ht + ", HP " + m.hp + ", TH " + m.th + ")");
           return dif.length ? m.carrera + " " + m.codigo + "-" + m.grupo + ": " + dif.join(", ") + "." : "";

@@ -1,4 +1,4 @@
-/* Recorrido de los dos CU en Chrome y entorno de pruebas.
+/* Recorrido de los CU en Chrome y entorno de pruebas (CU-003 solo en la vista previa local: escribe en Configuración).
 
      node AppScript/pruebas/recorrido.mjs                 contra la vista previa local (servidor falso)
      node AppScript/pruebas/recorrido.mjs --dev <URL>     contra /dev, con la sesión de Google de un
@@ -9,8 +9,8 @@
    navegador con el protocolo DevTools (WebSocket de Node), sin dependencias.
 
    También exporta lo que usa logica.test.mjs: crearEntorno (Apps Script falso en memoria con
-   Index.js, PlanDeCiclo.js y CargaDocente.js cargados en un mismo ámbito global, como en Apps
-   Script), leerXlsx y aTsv (los Excel de ejemplo de docs/archivos como texto copiado de Excel)
+   Index.js, PlanDeCiclo.js, CargaDocente.js y Configuracion.js cargados en un mismo ámbito global, como
+   en Apps Script), leerXlsx y aTsv (los Excel de ejemplo de docs/archivos como texto copiado de Excel)
    e iniciarServidorLocal (la página con google.script.run atendido por el entorno falso). */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ARCHIVOS = path.resolve(RAIZ, "..", "docs", "archivos");
-export const ARCHIVOS_JS = ["Index.js", "PlanDeCiclo.js", "CargaDocente.js"];
+export const ARCHIVOS_JS = ["Index.js", "PlanDeCiclo.js", "CargaDocente.js", "Configuracion.js"];
 
 /* ===================== Excel de ejemplo ===================== */
 
@@ -612,6 +612,24 @@ async function recorrerCarga(p, { carrera, tsv, buscar }) {
   }
 }
 
+async function recorrerConfiguracion(p) {
+  await navegarA(p, "Configuración", "config");
+  await p.esperar(`!!__sis.fila("HORAS_MAX_DOCENTE")`, 20000, "tabla de parámetros");
+  asegurar(true, "la tabla de parámetros se llena con x-for (configInicio)");
+  await p.evaluar(`__sis.escribir(__sis.fila("HORAS_MAX_DOCENTE").querySelector("input"), "38"); true`);
+  await pulsarConCarga(p, "Guardar", "Guardando…", { raiz: `__sis.fila("HORAS_MAX_DOCENTE")` });
+  await p.esperar(`/Se guardó HORAS_MAX_DOCENTE = 38 h\\./.test(__sis.textoVisible())`, 5000, "parámetro guardado");
+  asegurar(true, "el parámetro HORAS_MAX_DOCENTE se guarda");
+  await p.evaluar(`__sis.boton("Ciclos").click(); true`);
+  await p.evaluar(`__sis.escribir(document.querySelector("section[x-data='configuracion'] input[placeholder^='Nuevo ciclo']"), "2027-1"); true`);
+  await pulsarConCarga(p, "Agregar ciclo", "Agregando…");
+  await p.esperar(`!!__sis.fila("2027-1")`, 5000, "ciclo nuevo en la tabla");
+  asegurar(true, "el ciclo nuevo 2027-1 aparece en la tabla de ciclos (x-for)");
+  await p.evaluar(`__sis.boton("Carga docente", document.querySelector("header")).click(); true`);
+  await p.esperar(`document.querySelector("section[x-data='cargaDocente'] select").value === "2027-1"`, 15000, "Carga docente en 2027-1");
+  asegurar(true, "\"Carga docente\" abre el ciclo nuevo (el último de la lista)");
+}
+
 /* ===================== Recorrido ===================== */
 
 const HOJA_CARRERA = { ADM: "Adm. Neg. Int.", DER: "Derecho", ING: "Ing. Software", ICO: "Ing. Comercial",
@@ -661,6 +679,11 @@ async function recorridoLocal() {
     await ir(p, local.url + "?usuario=fmaresg@ulasalle.edu.pe");
     await recorrerCarga(p, { carrera: "ING", tsv: aTsv(hojaEjemplo("CargaXDepartamento", HOJA_DPTO.DIMA)), buscar: "zegarra" });
     asegurar(entorno.hojas.Cargas.datos.some(f => f[1] === "ING"), "la hoja Cargas tiene la carga de ING");
+
+    console.log("CU-003 como director de DIMA");
+    await ir(p, local.url + "?usuario=fmaresg@ulasalle.edu.pe");
+    await recorrerConfiguracion(p);
+    asegurar(entorno.hojas.Parametros.datos.some(f => f[0] === "HORAS_MAX_DOCENTE" && f[1] === "38"), "la hoja Parametros tiene HORAS_MAX_DOCENTE = 38");
 
     asegurar(p.errores.length === 0, "sin errores en la consola" + (p.errores.length ? ": " + p.errores.join(" | ") : ""));
     await p.captura(path.join(os.tmpdir(), "sis-recorrido.png"));

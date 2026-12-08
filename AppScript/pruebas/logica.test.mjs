@@ -1,7 +1,7 @@
 /* Pruebas de la lógica de la aplicación: node --test AppScript/pruebas/logica.test.mjs
    Cargan los .js en un contexto vm con Apps Script falso (recorrido.mjs → crearEntorno) y los
-   <script> de las vistas con un Alpine falso. Cuatro bloques: la carcasa, CU-001, CU-002 y los comentarios (que
-   las pestañas del Sheet que nombran sean las que usa el código). */
+   <script> de las vistas con un Alpine falso. Cinco bloques: la carcasa, CU-001, CU-002, los comentarios (que
+   las pestañas del Sheet que nombran sean las que usa el código) y CU-003 (Configuración). */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,24 +12,25 @@ import { RAIZ, crearEntorno, hojasBase, hojaEjemplo, aTsv } from "./recorrido.mj
 describe("Carcasa · Index.js, IndexVista.html e InicioVista.html", () => {
   const leer = n => fs.readFileSync(path.join(RAIZ, n), "utf8");
   const scripts = html => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  const VISTAS = ["IndexVista.html", "InicioVista.html", "PlanDeCicloVista.html", "CargaDocenteVista.html"];
+  const VISTAS = ["IndexVista.html", "InicioVista.html", "PlanDeCicloVista.html", "CargaDocenteVista.html", "ConfiguracionVista.html"];
 
-  test("los tres .js se cargan juntos en un mismo ámbito global, como en Apps Script", () => {
+  test("los cuatro .js se cargan juntos en un mismo ámbito global, como en Apps Script", () => {
     const e = crearEntorno({ usuario: "mfloresl@ulasalle.edu.pe" });
     /* Date es el reloj falso del entorno, no de la app. */
     const publicas = Object.keys(e.ctx).filter(k => typeof e.ctx[k] === "function" && !/_$/.test(k) && k !== "Date").sort();
     assert.deepEqual(publicas, ["cargaAbrir", "cargaBuscarDocentes", "cargaGuardar", "cargaHistorial", "cargaInicio",
-      "cargaInterpretar", "cargaMantener", "cargaRestaurar", "cargaSalir", "cargaVersion", "doGet", "include", "indexUsuario",
+      "cargaInterpretar", "cargaMantener", "cargaRestaurar", "cargaSalir", "cargaVersion", "configAgregarCiclo", "configGuardarCarrera",
+      "configGuardarDocente", "configGuardarParametro", "configGuardarUsuario", "configInicio", "configQuitarUsuario", "doGet", "include", "indexUsuario",
       "planAbrir", "planCandidatosFusion", "planGuardar", "planHistorial", "planInicio", "planInterpretar", "planMantener",
       "planRestaurar", "planSalir", "planVersion"]);
   });
 
-  test("ninguna función ni variable se usa entre PlanDeCiclo.* y CargaDocente.*", () => {
+  test("ninguna función ni variable se usa entre PlanDeCiclo.*, CargaDocente.* y Configuracion.*", () => {
     const nombres = (js, html) => {
       const deJs = [...js.matchAll(/^(?:function|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
       /* En las vistas solo cuentan los nombres globales, que llevan el prefijo de su archivo. */
       const deHtml = scripts(html).flatMap(s => [...s.matchAll(/\b(?:function|const|let|var)\s+([A-Za-z_$][\w$]*)/g)].map(m => m[1]))
-        .concat([...html.matchAll(/Alpine\.(?:data|store)\("(\w+)"/g)].map(m => m[1])).filter(n => /^(plan|carga|index)/i.test(n));
+        .concat([...html.matchAll(/Alpine\.(?:data|store)\("(\w+)"/g)].map(m => m[1])).filter(n => /^(plan|carga|index|config)/i.test(n));
       return [...new Set(deJs.concat(deHtml))];
     };
     const p = { js: leer("PlanDeCiclo.js"), html: leer("PlanDeCicloVista.html") };
@@ -39,6 +40,11 @@ describe("Carcasa · Index.js, IndexVista.html e InicioVista.html", () => {
     for (const n of nombres(c.js, c.html)) assert.ok(!usa(p.js + p.html, n), "PlanDeCiclo usa \"" + n + "\" de CargaDocente");
     for (const n of nombres(leer("Index.js"), leer("IndexVista.html")))
       assert.ok(!usa(p.js + p.html + c.js + c.html, n), "una vista usa \"" + n + "\" de la carcasa");
+    const q = { js: leer("Configuracion.js"), html: leer("ConfiguracionVista.html") };
+    for (const n of nombres(q.js, q.html))
+      assert.ok(!usa(p.js + p.html + c.js + c.html + leer("Index.js") + leer("IndexVista.html"), n), "otro archivo usa \"" + n + "\" de Configuracion");
+    for (const n of nombres(p.js, p.html).concat(nombres(c.js, c.html), nombres(leer("Index.js"), leer("IndexVista.html"))))
+      assert.ok(!usa(q.js + q.html, n), "Configuracion usa \"" + n + "\" de otro archivo");
   });
 
   test("indexUsuario: rol y carreras, o \"Acceso denegado\" con el motivo", () => {
@@ -54,11 +60,11 @@ describe("Carcasa · Index.js, IndexVista.html e InicioVista.html", () => {
     assert.equal(motivo("alguien@gmail.com").acceso, false);
   });
 
-  test("doGet arma la página con Alpine del CDN y las tres vistas", () => {
+  test("doGet arma la página con Alpine del CDN y las cuatro vistas", () => {
     const e = crearEntorno({ usuario: "mfloresl@ulasalle.edu.pe" });
     const html = e.ctx.doGet().getContent();
     assert.match(html, /<script defer src="https:\/\/cdn\.jsdelivr\.net\/npm\/alpinejs@3\.17\.5\/dist\/cdn\.min\.js"><\/script>/);
-    for (const v of ['x-data="planDeCiclo"', 'x-data="cargaDocente"', "$store.nav.vista === 'inicio'", "$store.nav.vista === 'denegado'"])
+    for (const v of ['x-data="planDeCiclo"', 'x-data="cargaDocente"', 'x-data="configuracion"', "$store.nav.vista === 'inicio'", "$store.nav.vista === 'denegado'"])
       assert.ok(html.includes(v), "falta " + v);
     assert.ok(!html.includes("<?"), "queda un scriptlet sin evaluar");
   });
@@ -82,7 +88,7 @@ describe("Carcasa · Index.js, IndexVista.html e InicioVista.html", () => {
 
   test("la navegación usa $store.nav y la barra marca la vista activa", () => {
     const html = leer("IndexVista.html") + leer("InicioVista.html");
-    for (const v of ["plan", "carga", "inicio"]) {
+    for (const v of ["plan", "carga", "inicio", "config"]) {
       assert.ok(html.includes("@click=\"$store.nav.vista = '" + v + "'\""), "falta el botón de " + v);
       assert.ok(html.includes("activo: $store.nav.vista === '" + v + "'"), "falta :class activo de " + v);
     }
@@ -306,7 +312,7 @@ describe("CU-001 · PlanDeCiclo.js y PlanDeCicloVista.html", () => {
     assert.ok(mayor < 25000, "el plan más grande ocupa " + mayor);
     const psi = asignatura(interpretar(e, aTsv(filasHoja("PSI")), "PSI"), "9.2.5.24");
     assert.deepEqual(psi.grupos.map(g => g.n), [1, 2]);
-    assert.deepEqual(psi.grupos[1].avisos, ["Nombre distinto al de la primera fila: \"Procesos básicos I\"", "Grupo 1 repetido: se numeró como 2"]);
+    assert.deepEqual(psi.grupos[1].avisos, ["Nombre distinto al de la primera fila: 'Procesos básicos I'", "Grupo 1 repetido: se numeró como 2"]);
   });
 
   test("las filas de otra carrera se descartan y se cuentan; CARRERA vacía o con el nombre cuenta como la elegida", () => {
@@ -348,9 +354,9 @@ describe("CU-001 · PlanDeCiclo.js y PlanDeCicloVista.html", () => {
     const [sinCodigo, repetido, dos, diez, electivo] = r.asignaturas;
     assert.deepEqual(sinCodigo.grupos[0].avisos, ["Sin código"]);
     assert.deepEqual(repetido.grupos.map(g => [g.n, g.avisos]), [[2, []], [3, ["Grupo 2 repetido: se numeró como 3"]]]);
-    assert.deepEqual([dos.grupos[0].ht, dos.grupos[0].hp, dos.grupos[0].th, dos.grupos[0].avisos], [1.5, "dos", "", ["HP no reconocido: \"dos\""]]);
+    assert.deepEqual([dos.grupos[0].ht, dos.grupos[0].hp, dos.grupos[0].th, dos.grupos[0].avisos], [1.5, "dos", "", ["HP no reconocido: 'dos'"]]);
     assert.deepEqual([diez.grupos[0].n, diez.grupos[0].th, diez.grupos[0].obs, diez.grupos[0].avisos], [1, 5, "con espacios", ["TOTAL (5) no es HT + HP (4)"]]);
-    assert.deepEqual([electivo.grupos[0].n, electivo.grupos[0].hp, electivo.grupos[0].th, electivo.grupos[0].avisos], [1, 0, 2, ["Semestre no reconocido: \"Optativo\""]]);
+    assert.deepEqual([electivo.grupos[0].n, electivo.grupos[0].hp, electivo.grupos[0].th, electivo.grupos[0].avisos], [1, 0, 2, ["Semestre no reconocido: 'Optativo'"]]);
     assert.ok(r.avisos.includes("5 filas tienen avisos: revísalas en la previsualización."));
   });
 
@@ -580,7 +586,7 @@ describe("CU-001 · PlanDeCiclo.js y PlanDeCicloVista.html", () => {
       [plan(grupo(1, { desdoble: { componente: "X", n: 2 } })), /^Desdoble no válido/],
       [plan(grupo(1), grupo(1)), /^Número de grupo no válido o repetido en 3\.1\.1\.24: 1/],
       [plan(grupo("1")), /^Número de grupo no válido/],
-      [plan(), /debe tener entre 1 y 30 grupos/],
+      [plan(), /^'[^']*' debe tener entre 1 y 30 grupos\.$/],
       [plan(...Array.from({ length: 31 }, (_, i) => grupo(i + 1))), /debe tener entre 1 y 30 grupos/],
       [{ asignaturas: "nada" }, /^El plan no tiene el formato esperado/],
       [null, /^El plan no tiene el formato esperado/],
@@ -1209,7 +1215,7 @@ describe("CU-002 · CargaDocente.js y CargaDocenteVista.html", () => {
     assert.equal(comps("ING|S.2|1"), "T1:3 T2:3 T3:3 P:2");
     assert.equal(comps("ING|S.3|1"), "T:3");
     assert.equal(comps("ING|S.5|1"), "P:2");
-    assert.match(a.secciones.find(s => s.clave === "ING|S.5|1").avisos[0], /HT no numérico/);
+    assert.match(a.secciones.find(s => s.clave === "ING|S.5|1").avisos[0], /^HT no numérico \('[^']*'\): se toma 0\.$/);
     assert.deepEqual(a.secciones.map(s => s.intl), [false, false, false, true, false]);
     const s1 = a.secciones[0];
     assert.deepEqual([s1.codigo, s1.asignatura, s1.semestre, s1.grupo, s1.dpto, s1.ht, s1.hp, s1.th, s1.fusion], ["S.1", "Curso S.1", 1, 1, "DIMA", 2, 4, 6, ""]);
@@ -1399,6 +1405,40 @@ describe("CU-002 · CargaDocente.js y CargaDocenteVista.html", () => {
     assert.deepEqual([con.guardado, con.requiereMotivo, con.version], [true, false, 1]);
     assert.equal(sin.e.hojas.Cargas.datos[1][5], "Falta de docentes en el área");
     assert.match(ok(sin.e.llamar("cargaHistorial", CICLO, "ING")).versiones[0].resumen, /^4 de 16 componentes con docente · motivo: Falta de docentes/);
+  });
+
+  test("los límites de A07–A15 salen de la pestaña Parametros (CU-003); sin pestaña o con un valor raro, los de siempre", () => {
+    const cuarenta = [...tp("R.1", "DOC CONTRATADO"), ...tp("R.2", "DOC CONTRATADO")];
+    /* Sin pestaña Parametros: 40 h se guardan (el máximo es 40) y el límite de A12 que ve la vista es 24. */
+    const base = reglas(cuarenta);
+    assert.deepEqual([base.datos.guardado, base.datos.limiteCargo], [true, 24]);
+    /* Con HORAS_MAX_DOCENTE = 30, las mismas 40 h no se guardan y el texto dice el límite nuevo. */
+    const conParametros = filas => {
+      const e = entorno({ planes: { ING: PLAN_REGLAS }, docentes: DOCENTES_REGLAS });
+      e.ctx.SpreadsheetApp.getActiveSpreadsheet().insertSheet("Parametros");
+      e.hojas.Parametros.datos.push(["clave", "valor", "descripcion", "usuario", "fecha"], ...filas);
+      return e;
+    };
+    const e30 = conParametros([["HORAS_MAX_DOCENTE", "30", "", DIRECTOR, "2026-12-08T10:00:00-05:00"]]);
+    const a07 = guardar(e30, "ING", cuarenta);
+    assert.equal(a07.guardado, false);
+    assert.equal(a07.advertencias.find(a => a.codigo === "A07").texto, "Supera las 30 h lectivas (40 h). No se puede guardar.");
+    /* A12 con aviso en 10 h y máximo en 20 h: 20 h avisan (no exigen motivo); 26 h exigen motivo y la vista recibe 20. */
+    const e12 = conParametros([["HORAS_AVISO_CARGO", "10"], ["HORAS_MAX_CARGO", "20"], ["HORAS_MAX_ORDINARIO", "abc"]]);
+    const aviso = guardar(e12, "ING", tp("R.1", "DOC CARGO"));
+    assert.equal(aviso.advertencias.find(a => a.codigo === "A12").texto, "Tiene cargo (Jefe de carrera) y supera las 10 h (20 h).");
+    const motivo = guardar(conParametros([["HORAS_MAX_CARGO", "20"], ["HORAS_AVISO_CARGO", "10"]]), "ING", [...tp("R.1", "DOC CARGO"), ...tp("R.5", "DOC CARGO")]);
+    assert.deepEqual([motivo.guardado, motivo.requiereMotivo, motivo.limiteCargo], [false, true, 20]);
+    assert.match(motivo.advertencias.find(a => a.codigo === "A12").texto, /supera las 20 h \(26 h\): escribe un motivo para guardar\.$/);
+    /* Un valor que no es un número mayor que 0 vale el de siempre: el ordinario con 26 h avisa por pasar de 24. */
+    const ordinario = guardar(conParametros([["HORAS_MAX_ORDINARIO", "abc"]]), "ING", [...tp("R.1", "DOC ORDINARIO"), ...tp("R.5", "DOC ORDINARIO")]);
+    assert.equal(ordinario.advertencias.find(a => a.codigo === "A09").texto, "Docente ordinario con más de 24 h (26 h).");
+    /* Restaurar vuelve a pasar las reglas con los límites vigentes: una versión de 40 h guardada con el máximo de 40 ya no
+       se restaura si el máximo bajó a 30. */
+    base.e.ctx.SpreadsheetApp.getActiveSpreadsheet().insertSheet("Parametros");
+    base.e.hojas.Parametros.datos.push(["clave", "valor"], ["HORAS_MAX_DOCENTE", "30"]);
+    ok(base.e.llamar("cargaAbrir", CICLO, "ING"));
+    falla(base.e.llamar("cargaRestaurar", CICLO, "ING", 1), /^No se puede restaurar la v1: DOC CONTRATADO\. Supera las 30 h lectivas \(40 h\)\. No se puede guardar\.$/);
   });
 
   test("las horas suman las cargas vigentes de todas las carreras del ciclo", () => {
@@ -1715,14 +1755,16 @@ describe("CU-002 · CargaDocente.js y CargaDocenteVista.html", () => {
 
 describe("Comentarios · las pestañas del Sheet que nombran son las que usa el código", () => {
   const leer = n => fs.readFileSync(path.join(RAIZ, n), "utf8");
-  const SERVIDOR = ["Index.js", "PlanDeCiclo.js", "CargaDocente.js"];
-  const VISTAS = { "IndexVista.html": "Index.js", "PlanDeCicloVista.html": "PlanDeCiclo.js", "CargaDocenteVista.html": "CargaDocente.js" };
+  const SERVIDOR = ["Index.js", "PlanDeCiclo.js", "CargaDocente.js", "Configuracion.js"];
+  const VISTAS = { "IndexVista.html": "Index.js", "PlanDeCicloVista.html": "PlanDeCiclo.js", "CargaDocenteVista.html": "CargaDocente.js",
+    "ConfiguracionVista.html": "Configuracion.js" };
   const sinComentarios = t => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--[\s\S]*?-->/g, "");
   const ordenado = o => ({ lee: [...o.lee].sort(), escribe: [...o.escribe].sort(), borra: [...o.borra].sort(), candado: o.candado });
 
   /* Lo que hace cada función pública de los .js, leído del código (sin comentarios): qué pestañas lee (leer("X") o
      getDataRange), escribe (appendRow, o getRange…setValues con datos), borra (deleteRow, o setValues con una fila vacía) y
-     si toma el candado (waitLock). Una hoja guardada en una constante (const h = pestana("X")) cuenta como la pestaña X. */
+     si toma el candado (waitLock). Una hoja guardada en una constante (const h = pestana("X")) cuenta como la pestaña X.
+     Crear una pestaña (insertSheet("X")) cuenta como escribir en ella. */
   const delCodigo = () => {
     const out = {};
     for (const archivo of SERVIDOR) {
@@ -1737,7 +1779,8 @@ describe("Comentarios · las pestañas del Sheet que nombran son las que usa el 
         const hojas = Object.fromEntries([...cuerpo.matchAll(
           /const (\w+) = (?:SpreadsheetApp\.getActiveSpreadsheet\(\)\.getSheetByName|pestana)\("(\w+)"\)/g)].map(x => [x[1], x[2]]));
         for (const linea of cuerpo.split("\n")) {
-          const eventos = [...linea.matchAll(/leer\("(\w+)"\)/g)].map(x => [x.index, "lee", x[1]]);
+          const eventos = [...linea.matchAll(/leer\("(\w+)"\)/g)].map(x => [x.index, "lee", x[1]])
+            .concat([...linea.matchAll(/\.insertSheet\("(\w+)"\)/g)].map(x => [x.index, "escribe", x[1]]));
           for (const x of linea.matchAll(/(?:pestana\("(\w+)"\)|\b(\w+))\.(appendRow|deleteRow|getDataRange|getRange)\b/g)) {
             const t = x[1] || hojas[x[2]];
             if (!t) continue;
@@ -1768,7 +1811,7 @@ describe("Comentarios · las pestañas del Sheet que nombran son las que usa el 
   test("el código solo usa métodos del Sheet que esta prueba sabe leer", () => {
     for (const archivo of SERVIDOR) {
       const raros = sinComentarios(leer(archivo)).match(
-        /\.(setValue|deleteRows|insertRows?|insertRows?(?:Before|After)|clear\w*|insertSheet|deleteSheet|setFormulas?|copyTo|moveTo|getValues)\(/g);
+        /\.(setValue|deleteRows|insertRows?|insertRows?(?:Before|After)|clear\w*|deleteSheet|setFormulas?|copyTo|moveTo|getValues)\(/g);
       assert.equal(raros, null, archivo + " usa " + raros + ": enséñale a delCodigo() qué hace");
     }
   });
@@ -1808,5 +1851,306 @@ describe("Comentarios · las pestañas del Sheet que nombran son las que usa el 
       const nombra = new Set([...html.matchAll(/📡 → SERVIDOR:? \w+\.js → (\w+)/g)].map(m => m[1]));
       assert.deepEqual([...nombra].sort(), [...llama].sort(), vista);
     }
+  });
+});
+
+describe("CU-003 · Configuracion.js y ConfiguracionVista.html", () => {
+  /* Pruebas del CU-003 "Configurar el sistema": Configuracion.js en el Apps Script falso de recorrido.mjs (con los
+     demás .js cargados, para ver que lo configurado lo usan los CU) y los métodos del componente Alpine de la vista. */
+  const leer = n => fs.readFileSync(path.join(RAIZ, n), "utf8");
+  const DIRECTOR = "fmaresg@ulasalle.edu.pe", COORD = "mfloresl@ulasalle.edu.pe";
+  const OCUPADA = /^La hoja está ocupada con otro guardado; vuelve a intentarlo en unos segundos\.$/;
+  const PUBLICAS = ["configInicio", "configGuardarParametro", "configAgregarCiclo", "configGuardarCarrera", "configGuardarUsuario",
+    "configQuitarUsuario", "configGuardarDocente"];
+  const FUENTE_JS = leer("Configuracion.js"), HTML = leer("ConfiguracionVista.html");
+  const SCRIPTS = [...HTML.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  const entorno = (usuario = DIRECTOR) => crearEntorno({ usuario });
+  const ok = r => { assert.equal(r.ok, true, "falló: " + r.error); return r.datos; };
+  const falla = (r, patron) => { assert.equal(r.ok, false, "debía fallar"); assert.deepEqual(Object.keys(r).sort(), ["error", "ok"]); assert.match(r.error, patron); return r.error; };
+  const plano = x => JSON.parse(JSON.stringify(x));
+
+  /* Componente Alpine de la vista, con google.script.run atendido por el entorno (asíncrono, como el real). */
+  function componente(e, respuestaConfirm = () => true) {
+    let fabrica;
+    const run = () => {
+      let exito = () => {}, fallo = () => {};
+      const p = new Proxy({}, { get: (_, k) => {
+        if (k === "withSuccessHandler") return f => { exito = f; return p; };
+        if (k === "withFailureHandler") return f => { fallo = f; return p; };
+        return (...args) => setTimeout(() => { let r; try { r = e.llamar(k, ...args); } catch (err) { return fallo(err); } exito(r); }, 0);
+      } });
+      return p;
+    };
+    const preguntas = [];
+    const ctx = vm.createContext({
+      console, setTimeout, window: { addEventListener() {} }, confirm: t => { preguntas.push(t); return respuestaConfirm(t); },
+      document: { addEventListener: (n, cb) => { if (n === "alpine:init") cb(); } },
+      Alpine: { data: (n, f) => { if (n === "configuracion") fabrica = f; }, store: () => ({ vista: "inicio" }) },
+      google: { script: { get run() { return run(); } } }
+    });
+    SCRIPTS.forEach(s => vm.runInContext(s, ctx));
+    return Object.assign(fabrica(), { preguntas });
+  }
+
+  /* ===================== Contrato de los archivos ===================== */
+
+  test("Configuracion.js: prefijo config, las 7 públicas en orden con JSDoc y sin usar otros archivos", () => {
+    const declaradas = [...FUENTE_JS.matchAll(/^(?:function\s+|(?:const|let|var)\s+)([\w$]+)/gm)].map(m => m[1]);
+    assert.deepEqual(declaradas.filter(n => !/^config/i.test(n)), [], "identificadores sin prefijo \"config\"");
+    const funciones = [...FUENTE_JS.matchAll(/^function\s+([\w$]+)/gm)].map(m => m[1]);
+    assert.deepEqual(funciones, PUBLICAS, "las públicas, en este orden");
+    const conJsdoc = [];
+    for (const m of FUENTE_JS.matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\r?\nfunction\s+(\w+)\(([^)]*)\)/g)) {
+      conJsdoc.push(m[2]);
+      assert.match(m[1], /@returns/, m[2] + " sin @returns");
+      m[3].split(",").map(s => s.trim()).filter(Boolean).forEach(p => assert.match(m[1], new RegExp("@param \\{.*\\} " + p + "\\b"), m[2] + " sin @param " + p));
+    }
+    assert.deepEqual(conJsdoc, funciones, "alguna función no tiene JSDoc");
+    assert.doesNotMatch(FUENTE_JS, /(?<![.\w$])(index|plan|carga)[A-Z]\w*\(/, "no usa funciones de otros archivos");
+    /* Toda escritura va dentro del candado: una función que escribe llama a waitLock. */
+    for (const f of PUBLICAS.slice(1)) {
+      const cuerpo = FUENTE_JS.slice(FUENTE_JS.indexOf("function " + f + "("), FUENTE_JS.indexOf("\n}", FUENTE_JS.indexOf("function " + f + "(")));
+      assert.ok(cuerpo.includes("waitLock(10000)"), f + " escribe sin candado");
+      assert.ok(cuerpo.includes("Solo el director de departamento puede cambiar la configuración."), f + " no exige el rol director");
+    }
+  });
+
+  test("ConfiguracionVista.html: scripts válidos, sin \"//\" ni \"<?\", sin nombrar otras vistas, x-for y botones en espera", () => {
+    assert.ok(SCRIPTS.length >= 1);
+    SCRIPTS.forEach(s => { new vm.Script(s); assert.ok(!s.includes("//"), "\"//\" en el JavaScript del navegador"); });
+    assert.ok(!HTML.includes("<?"), "\"<?\" en la vista");
+    assert.doesNotMatch(HTML, /\b(plan|carga)[A-Z]\w*|\bindex(?!Of\b)[A-Z]\w*|planDeCiclo|cargaDocente/);
+    assert.match(HTML, /x-show="\$store\.nav\.vista === 'config'" x-data="configuracion"/);
+    for (const n of ['x-for="p in parametros"', 'x-for="c in ciclos"', 'x-for="c in carreras"', 'x-for="u in usuarios"', 'x-for="d in docentesFiltrados"',
+      "ocupado === 'parametro' && pedida === p.clave ? 'Guardando…'", "ocupado === 'ciclo' ? 'Agregando…'", "ocupado === 'formulario' ? 'Guardando…'",
+      "ocupado === 'quitar' && pedida === u.correo ? 'Quitando…'", "ocupado === 'inicio'"])
+      assert.ok(HTML.includes(n), "falta " + n);
+    const booleanos = [...HTML.matchAll(/:(disabled|checked|selected|readonly|required|hidden)="([^"]*)"/g)];
+    booleanos.forEach(m => assert.match(m[2], /^!!|^!/, "\":" + m[1] + "\" ligado a un valor que puede ser \"\": " + m[2]));
+  });
+
+  /* ===================== Servidor ===================== */
+
+  test("acceso: sin cuenta, otro dominio o sin rol fallan en las 7; el coordinador ve pero no cambia nada", () => {
+    const e = entorno();
+    const args = { configInicio: [], configGuardarParametro: ["HORAS_MAX_DOCENTE", "42"], configAgregarCiclo: ["2027-1"],
+      configGuardarCarrera: [{ sigla: "MED", nombre: "Medicina", departamento: "DCS" }, true],
+      configGuardarUsuario: [{ correo: "nuevo@ulasalle.edu.pe", rol: "coordinador", carreras: "ING" }, true],
+      configQuitarUsuario: ["jortizc@ulasalle.edu.pe"], configGuardarDocente: [{ docente: "NUEVO DOCENTE", departamento: "DIMA" }, true] };
+    for (const f of PUBLICAS) {
+      falla(e.como("").llamar(f, ...args[f]), /^Acceso denegado: cuenta no identificada/);
+      falla(e.como("alguien@gmail.com").llamar(f, ...args[f]), /^Acceso denegado: cuenta fuera del dominio/);
+      falla(e.como("sinrol@ulasalle.edu.pe").llamar(f, ...args[f]), /^Acceso denegado: cuenta sin rol/);
+      if (f !== "configInicio") falla(e.como(COORD).llamar(f, ...args[f]), /^Solo el director de departamento puede cambiar la configuración\.$/);
+    }
+    assert.equal(ok(e.como(COORD).llamar("configInicio")).puedeEditar, false);
+    assert.equal(e.hojas.Parametros, undefined, "nadie creó la pestaña Parametros");
+    assert.equal(e.hojas.Ciclos.datos.length, 3);
+  });
+
+  test("configInicio: parámetros por defecto, ciclos, carreras, cuentas, docentes y departamentos", () => {
+    const d = ok(entorno().llamar("configInicio"));
+    assert.equal(d.puedeEditar, true);
+    assert.equal(d.correo, DIRECTOR);
+    assert.deepEqual(d.parametros.map(p => [p.clave, p.valor, p.regla, p.porDefecto]), [
+      ["HORAS_MAX_DOCENTE", 40, "A07", true], ["HORAS_MAX_TC_OTRA_UNIV", 16, "A08", true], ["HORAS_MAX_ORDINARIO", 24, "A09", true],
+      ["HORAS_MIN_TP", 8, "A10", true], ["HORAS_AVISO_CARGO", 20, "A12", true], ["HORAS_MAX_CARGO", 24, "A12", true], ["HORAS_TC_TOTAL", 40, "A15", true]]);
+    assert.deepEqual(d.ciclos, ["2026-1", "2026-2"]);
+    assert.equal(d.carreras.length, 8);
+    assert.deepEqual(d.carreras[2], { sigla: "ING", nombre: "Ingeniería de Software", departamento: "DIMA" });
+    assert.equal(d.usuarios.length, 12);
+    assert.deepEqual(d.usuarios.find(u => u.correo === "coord.adm@ulasalle.edu.pe"), { correo: "coord.adm@ulasalle.edu.pe", rol: "coordinador", carreras: "ADM", departamento: "" });
+    assert.equal(d.docentes.length, 12);
+    assert.deepEqual(d.departamentos, ["DACJ", "DACTE", "DAHUC", "DIMA"]);
+  });
+
+  test("configGuardarParametro: crea la pestaña, valida, reescribe la misma fila y la carga docente usa el valor", () => {
+    const e = entorno();
+    falla(e.llamar("configGuardarParametro", "HORAS_MAX_DOCENTE", "cuarenta"), /^HORAS_MAX_DOCENTE debe ser un número entero de 1 a 80\.$/);
+    falla(e.llamar("configGuardarParametro", "HORAS_MAX_DOCENTE", "0"), /de 1 a 80/);
+    falla(e.llamar("configGuardarParametro", "HORAS_MAX_DOCENTE", "81"), /de 1 a 80/);
+    falla(e.llamar("configGuardarParametro", "NO_EXISTE", "10"), /^No existe el parámetro NO_EXISTE\.$/);
+    assert.equal(e.hojas.Parametros, undefined, "un valor inválido no crea la pestaña");
+    const d = ok(e.llamar("configGuardarParametro", " horas_max_docente ", " 42 "));
+    assert.deepEqual(plano(e.hojas.Parametros.datos[0]), ["clave", "valor", "descripcion", "usuario", "fecha"]);
+    assert.deepEqual(e.hojas.Parametros.datos[1].slice(0, 2).concat(e.hojas.Parametros.datos[1][3]), ["HORAS_MAX_DOCENTE", "42", DIRECTOR]);
+    assert.match(e.hojas.Parametros.datos[1][4], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d-05:00$/);
+    assert.ok(e.hojas.Parametros.conTexto.has(2), "la fila queda con formato de texto (@)");
+    const p = d.parametros.find(x => x.clave === "HORAS_MAX_DOCENTE");
+    assert.deepEqual([p.valor, p.porDefecto, p.usuario], [42, false, DIRECTOR]);
+    ok(e.llamar("configGuardarParametro", "HORAS_MAX_DOCENTE", "30"));
+    assert.equal(e.hojas.Parametros.datos.length, 2, "reescribe su fila, no agrega otra");
+    assert.equal(ok(e.llamar("configInicio")).parametros[0].valor, 30);
+    /* El aviso de A12 no puede pasar al máximo de A12, ni al revés. */
+    falla(e.llamar("configGuardarParametro", "HORAS_AVISO_CARGO", "25"), /^HORAS_AVISO_CARGO no puede ser mayor que HORAS_MAX_CARGO \(24\)\.$/);
+    falla(e.llamar("configGuardarParametro", "HORAS_MAX_CARGO", "18"), /^HORAS_MAX_CARGO no puede ser menor que HORAS_AVISO_CARGO \(20\)\.$/);
+    ok(e.llamar("configGuardarParametro", "HORAS_AVISO_CARGO", "12"));
+    assert.equal(e.hojas.Parametros.datos.length, 3);
+    /* Con el candado ocupado no escribe. */
+    const antes = JSON.stringify(e.hojas.Parametros.datos);
+    e.ctx.LockService.getScriptLock = () => ({ waitLock() { throw new Error("timeout"); }, releaseLock() {} });
+    falla(e.llamar("configGuardarParametro", "HORAS_MAX_DOCENTE", "35"), OCUPADA);
+    assert.equal(JSON.stringify(e.hojas.Parametros.datos), antes);
+  });
+
+  test("configAgregarCiclo: formato, sin repetir, lista ordenada y los dos CU abren el último ciclo", () => {
+    const e = entorno();
+    falla(e.llamar("configAgregarCiclo", "2027-3"), /^El ciclo debe tener el formato AAAA-1 o AAAA-2, por ejemplo 2027-1\.$/);
+    falla(e.llamar("configAgregarCiclo", "27-1"), /formato AAAA-1/);
+    falla(e.llamar("configAgregarCiclo", "2026-2"), /^El ciclo 2026-2 ya existe\.$/);
+    assert.deepEqual(ok(e.llamar("configAgregarCiclo", " 2027-1 ")).ciclos, ["2026-1", "2026-2", "2027-1"]);
+    assert.deepEqual(ok(e.llamar("configAgregarCiclo", "2025-2")).ciclos, ["2025-2", "2026-1", "2026-2", "2027-1"]);
+    assert.deepEqual(plano(e.hojas.Ciclos.datos.map(f => f[0])), ["ciclo", "2025-2", "2026-1", "2026-2", "2027-1"]);
+    assert.ok([2, 3, 4, 5].every(n => e.hojas.Ciclos.conTexto.has(n)), "con formato de texto (@): no se vuelven fechas");
+    /* Instancia nueva: el ciclo nuevo es el que abren por defecto la tabla de planes y la de cargas. */
+    assert.equal(ok(e.como(COORD).llamar("planInicio", "")).ciclo, "2027-1");
+    assert.equal(ok(e.como(DIRECTOR).llamar("cargaInicio", "")).ciclo, "2027-1");
+    assert.equal(ok(e.llamar("planInicio", "2027-1")).carreras.every(c => c.version === 0), true, "el ciclo nuevo empieza sin planes");
+  });
+
+  test("configGuardarCarrera: nueva, repetida, editada (la sigla no cambia) y visible en los dos CU", () => {
+    const e = entorno();
+    falla(e.llamar("configGuardarCarrera", { sigla: "M", nombre: "Medicina", departamento: "DCS" }, true), /^La sigla debe tener de 2 a 6 letras/);
+    falla(e.llamar("configGuardarCarrera", { sigla: "MED", nombre: " ", departamento: "DCS" }, true), /^Escribe el nombre de la carrera/);
+    falla(e.llamar("configGuardarCarrera", { sigla: "MED", nombre: "Medicina", departamento: "D1" }, true), /^El departamento debe tener de 2 a 10 letras/);
+    falla(e.llamar("configGuardarCarrera", { sigla: "ing", nombre: "Otra", departamento: "DIMA" }, true), /^Ya existe la carrera ING\.$/);
+    falla(e.llamar("configGuardarCarrera", { sigla: "XYZ", nombre: "Otra", departamento: "DIMA" }, false), /^No existe la carrera XYZ\.$/);
+    const d = ok(e.llamar("configGuardarCarrera", { sigla: "med", nombre: "  Medicina   Humana ", departamento: "dcs" }, true));
+    assert.deepEqual(d.carreras.at(-1), { sigla: "MED", nombre: "Medicina Humana", departamento: "DCS" });
+    assert.ok(e.hojas.Carreras.conTexto.has(e.hojas.Carreras.datos.length));
+    ok(e.llamar("configGuardarCarrera", { sigla: "MED", nombre: "Medicina", departamento: "DIMA" }, false));
+    assert.equal(e.hojas.Carreras.datos.length, 10, "editar no agrega fila");
+    assert.deepEqual(plano(e.hojas.Carreras.datos.at(-1)), ["MED", "Medicina", "DIMA"]);
+    /* La carrera nueva aparece en la tabla del CU-001 y en la del CU-002 (el director de DIMA la edita). */
+    assert.ok(ok(e.como(COORD).llamar("planInicio", "2026-1")).carreras.some(c => c.sigla === "MED"));
+    assert.equal(ok(e.como(DIRECTOR).llamar("cargaInicio", "2026-1")).carreras.find(c => c.sigla === "MED").puedeEditar, true);
+  });
+
+  test("configGuardarUsuario y configQuitarUsuario: cuentas nuevas, editadas y quitadas cambian quién entra", () => {
+    const e = entorno();
+    falla(e.llamar("configGuardarUsuario", { correo: "ana@gmail.com", rol: "coordinador" }, true), /^El correo debe ser una cuenta @ulasalle\.edu\.pe\.$/);
+    falla(e.llamar("configGuardarUsuario", { correo: "ana@ulasalle.edu.pe", rol: "invitado" }, true), /^El rol debe ser coordinador o director\.$/);
+    falla(e.llamar("configGuardarUsuario", { correo: "ana@ulasalle.edu.pe", rol: "coordinador", carreras: "ING, MED" }, true), /^No existe la carrera MED en la pestaña Carreras\.$/);
+    falla(e.llamar("configGuardarUsuario", { correo: "mfloresl@ulasalle.edu.pe", rol: "coordinador", carreras: "ING" }, true), /ya está en la pestaña Usuarios/);
+    falla(e.llamar("configGuardarUsuario", { correo: DIRECTOR, rol: "coordinador", carreras: "ING" }, false), /^No puedes cambiar tu propio rol\.$/);
+    falla(e.llamar("configGuardarUsuario", { correo: "nadie@ulasalle.edu.pe", rol: "director" }, false), /no está en la pestaña Usuarios/);
+    /* Nueva coordinadora de ICO e ING: entra y edita esos planes. El departamento de un coordinador no se guarda. */
+    ok(e.llamar("configGuardarUsuario", { correo: " Ana.Perez@ulasalle.edu.pe ", rol: "coordinador", carreras: "ico, ing, ico", departamento: "DIMA" }, true));
+    assert.deepEqual(plano(e.hojas.Usuarios.datos.at(-1)), ["ana.perez@ulasalle.edu.pe", "coordinador", "ICO, ING", ""]);
+    assert.deepEqual(ok(e.como("ana.perez@ulasalle.edu.pe").llamar("indexUsuario")).carreras, ["ICO", "ING"]);
+    /* La misma cuenta pasa a directora de DACJ: ya no lleva carreras. */
+    e.como(DIRECTOR);
+    const d = ok(e.llamar("configGuardarUsuario", { correo: "ana.perez@ulasalle.edu.pe", rol: "director", carreras: "ING", departamento: "dacj" }, false));
+    assert.deepEqual(d.usuarios.at(-1), { correo: "ana.perez@ulasalle.edu.pe", rol: "director", carreras: "", departamento: "DACJ" });
+    assert.equal(ok(e.como("ana.perez@ulasalle.edu.pe").llamar("cargaInicio", "")).carreras.find(c => c.sigla === "DER").puedeEditar, true);
+    /* Quitarla: deja de entrar. Nadie quita su propia cuenta. */
+    e.como(DIRECTOR);
+    falla(e.llamar("configQuitarUsuario", DIRECTOR), /^No puedes quitar tu propia cuenta\.$/);
+    falla(e.llamar("configQuitarUsuario", "nadie@ulasalle.edu.pe"), /no está en la pestaña Usuarios/);
+    const q = ok(e.llamar("configQuitarUsuario", "ANA.PEREZ@ulasalle.edu.pe"));
+    assert.ok(!q.usuarios.some(u => u.correo === "ana.perez@ulasalle.edu.pe"));
+    assert.match(ok(e.como("ana.perez@ulasalle.edu.pe").llamar("indexUsuario")).motivo, /^Cuenta sin rol/);
+  });
+
+  test("configGuardarDocente: nuevo, repetido sin tildes, validaciones, editado (el nombre no cambia) y lo usan las reglas", () => {
+    const e = entorno();
+    const base = { docente: "QUISPE MAMANI ROSA", departamento: "DIMA", condicion: "Contratado", dedicacion: "TP", cargo: "", tcOtra: "No", noLectivas: "" };
+    falla(e.llamar("configGuardarDocente", Object.assign({}, base, { docente: " " }), true), /^Escribe los apellidos y nombres del docente/);
+    falla(e.llamar("configGuardarDocente", Object.assign({}, base, { dedicacion: "XX" }), true), /^La dedicación debe ser TC o TP\.$/);
+    falla(e.llamar("configGuardarDocente", Object.assign({}, base, { tcOtra: "Tal vez" }), true), /^TC en otra universidad debe ser Sí o No\.$/);
+    falla(e.llamar("configGuardarDocente", Object.assign({}, base, { noLectivas: "50" }), true), /^Las horas no lectivas deben ser un número de 0 a 40\.$/);
+    falla(e.llamar("configGuardarDocente", Object.assign({}, base, { docente: "chavez contreras angel evaristo" }), true),
+      /^El docente CHÁVEZ CONTRERAS ÁNGEL EVARISTO ya está en la pestaña Docentes\.$/);
+    falla(e.llamar("configGuardarDocente", base, false), /no está en la pestaña Docentes/);
+    const d = ok(e.llamar("configGuardarDocente", base, true));
+    assert.equal(d.docentes.length, 13);
+    assert.deepEqual(plano(e.hojas.Docentes.datos.at(-1)), ["QUISPE MAMANI ROSA", "DIMA", "Contratado", "TP", "", "No", ""]);
+    /* Editar: pasa a tiempo completo con cargo y 10 h no lectivas; el nombre se conserva tal como estaba. */
+    ok(e.llamar("configGuardarDocente", Object.assign({}, base, { docente: "Quispe Mamani, Rosa", dedicacion: "tc", cargo: "Jefa de laboratorio", noLectivas: "10,5" }), false));
+    assert.deepEqual(plano(e.hojas.Docentes.datos.at(-1)), ["QUISPE MAMANI ROSA", "DIMA", "Contratado", "TC", "Jefa de laboratorio", "No", "10.5"]);
+    assert.equal(e.hojas.Docentes.datos.length, 14, "editar no agrega fila");
+  });
+
+  /* ===================== Vista ===================== */
+
+  test("la vista: abrir trae todo; guardar un parámetro, agregar un ciclo y los formularios dejan ocupado en \"\"", async () => {
+    const e = entorno(), c = componente(e);
+    await c.inicio();
+    assert.deepEqual([c.ocupado, c.error, c.listo, c.puedeEditar], ["", "", true, true]);
+    assert.equal(c.cuantos("carreras"), 8);
+    assert.equal(c.valores.HORAS_MAX_DOCENTE, "40");
+    /* Parámetro: válido (aviso verde) e inválido (rojo, sin cambiar la tabla). */
+    c.valores.HORAS_MAX_DOCENTE = "38";
+    const p = c.parametros[0];
+    const espera = c.guardarParametro(p);
+    assert.deepEqual([c.ocupado, c.pedida], ["parametro", "HORAS_MAX_DOCENTE"], "en espera mientras dura la llamada");
+    await espera;
+    assert.deepEqual([c.ocupado, c.pedida, c.error, c.exito], ["", "", "", "Se guardó HORAS_MAX_DOCENTE = 38 h."]);
+    assert.equal(c.parametros[0].valor, 38);
+    c.valores.HORAS_MAX_DOCENTE = "cien";
+    await c.guardarParametro(c.parametros[0]);
+    assert.deepEqual([c.ocupado, c.error, c.parametros[0].valor], ["", "HORAS_MAX_DOCENTE debe ser un número entero de 1 a 80.", 38]);
+    /* Ciclo nuevo. */
+    c.nuevoCiclo = "2027-1";
+    await c.agregarCiclo();
+    assert.deepEqual([c.ocupado, c.nuevoCiclo, c.exito], ["", "", "Se agregó el ciclo 2027-1."]);
+    assert.deepEqual(plano(c.ciclos), ["2026-1", "2026-2", "2027-1"]);
+    /* Formulario de carrera: con error queda abierto; bien, se cierra y repinta la tabla. */
+    c.nuevo("carrera");
+    assert.equal(c.tituloFormulario(), "Nueva carrera");
+    Object.assign(c.formulario.datos, { sigla: "ING", nombre: "Otra", departamento: "DIMA" });
+    await c.guardarFormulario();
+    assert.deepEqual([c.ocupado, c.error, !!c.formulario], ["", "Ya existe la carrera ING.", true]);
+    c.formulario.datos.sigla = "MED";
+    await c.guardarFormulario();
+    assert.deepEqual([c.ocupado, c.error, c.formulario, c.exito], ["", "", null, "Se agregó la carrera MED."]);
+    assert.equal(c.carreras.at(-1).sigla, "MED");
+    /* Editar una cuenta y un docente: la copia no toca la tabla hasta que el servidor confirma. */
+    c.editar("usuario", c.usuarios.find(u => u.correo === "coord.adm@ulasalle.edu.pe"));
+    assert.equal(c.tituloFormulario(), "Editar cuenta coord.adm@ulasalle.edu.pe");
+    c.formulario.datos.carreras = "ADM, MED";
+    assert.equal(c.usuarios.find(u => u.correo === "coord.adm@ulasalle.edu.pe").carreras, "ADM");
+    await c.guardarFormulario();
+    assert.deepEqual([c.error, c.exito], ["", "Se guardó la cuenta coord.adm@ulasalle.edu.pe."]);
+    assert.equal(c.usuarios.find(u => u.correo === "coord.adm@ulasalle.edu.pe").carreras, "ADM, MED");
+    c.editar("docente", Object.assign({}, c.docentes[0], { tcOtra: "SI" }));
+    assert.equal(c.formulario.datos.tcOtra, "Sí", "\"SI\" se muestra como \"Sí\"");
+    c.cancelar();
+    assert.equal(c.formulario, null);
+    /* Filtro de docentes, sin tildes ni mayúsculas. */
+    c.filtro = "chavez";
+    assert.deepEqual(plano(c.docentesFiltrados.map(d => d.docente)), ["CHÁVEZ CONTRERAS ÁNGEL EVARISTO"]);
+  });
+
+  test("la vista: quitar pregunta antes; el coordinador no llama al servidor; un fallo de red deja ocupado en \"\"", async () => {
+    const e = entorno();
+    let respuesta = false;
+    const c = componente(e, () => respuesta);
+    await c.inicio();
+    const u = c.usuarios.find(x => x.correo === "jortizc@ulasalle.edu.pe");
+    await c.quitarUsuario(u);
+    assert.equal(c.preguntas.at(-1), "¿Quitar la cuenta jortizc@ulasalle.edu.pe de la pestaña Usuarios? Ya no podrá entrar al sistema.");
+    assert.ok(c.usuarios.some(x => x.correo === "jortizc@ulasalle.edu.pe"), "Cancelar no quita nada");
+    respuesta = true;
+    await c.quitarUsuario(u);
+    assert.deepEqual([c.ocupado, c.pedida, c.exito], ["", "", "Se quitó la cuenta jortizc@ulasalle.edu.pe."]);
+    assert.ok(!c.usuarios.some(x => x.correo === "jortizc@ulasalle.edu.pe"));
+
+    const coord = componente(entorno(COORD));
+    await coord.inicio();
+    assert.equal(coord.puedeEditar, false);
+    const filas = e.hojas.Ciclos.datos.length;
+    coord.nuevoCiclo = "2030-1";
+    await coord.agregarCiclo();
+    await coord.guardarParametro(coord.parametros[0]);
+    assert.deepEqual([coord.ocupado, coord.error, coord.ciclos.length], ["", "", 2]);
+    assert.equal(e.hojas.Ciclos.datos.length, filas);
+    assert.ok(HTML.includes('x-show="puedeEditar"'), "los botones que cambian algo solo se ven para el director");
+
+    const caida = crearEntorno({ usuario: DIRECTOR });
+    caida.llamar = () => { throw new Error("Se perdió la conexión"); };
+    const sinRed = componente(caida);
+    await sinRed.inicio();
+    assert.deepEqual([sinRed.ocupado, sinRed.error, sinRed.listo], ["", "Se perdió la conexión", false]);
   });
 });

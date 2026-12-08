@@ -40,12 +40,12 @@
      cargaAbrir ............. 📥 Usuarios, Ciclos, Carreras, Planes, Cargas, Bloqueos, Docentes · 📤 Bloqueos · 🔒 candado
      cargaInterpretar ....... 📥 Usuarios, Ciclos, Carreras, Planes, Docentes
      cargaBuscarDocentes .... 📥 Usuarios, Ciclos, Carreras, Cargas, Docentes
-     cargaGuardar ........... 📥 Usuarios, Ciclos, Carreras, Docentes, Bloqueos, Planes, Cargas · 📤 Cargas · 🗑 Bloqueos · 🔒 candado
+     cargaGuardar ........... 📥 Usuarios, Ciclos, Carreras, Docentes, Parametros, Bloqueos, Planes, Cargas · 📤 Cargas · 🗑 Bloqueos · 🔒 candado
      cargaMantener .......... 📥 Usuarios, Ciclos, Carreras, Bloqueos · 📤 Bloqueos · 🔒 candado
      cargaSalir ............. 📥 Usuarios, Ciclos, Carreras, Bloqueos · 🗑 Bloqueos · 🔒 candado
      cargaHistorial ......... 📥 Usuarios, Ciclos, Carreras, Planes, Cargas
      cargaVersion ........... 📥 Usuarios, Ciclos, Carreras, Planes, Cargas, Docentes
-     cargaRestaurar ......... 📥 Usuarios, Ciclos, Carreras, Docentes, Bloqueos, Planes, Cargas · 📤 Cargas · 🔒 candado
+     cargaRestaurar ......... 📥 Usuarios, Ciclos, Carreras, Docentes, Parametros, Bloqueos, Planes, Cargas · 📤 Cargas · 🔒 candado
      Sale del código: una prueba de pruebas/logica.test.mjs avisa si este cuadro y el código no coinciden.
 
    PESTAÑAS DEL SHEET QUE USA (todas como texto; la fila 1 son cabeceras)
@@ -55,6 +55,8 @@
      Cargas (ciclo, carrera, version, usuario, fecha, motivo, contenido): de solo agregar; la vigente es la de
        número más alto. contenido = { asignaciones: [{ clave, comp, docente, horas, codigo, semestre, dpto, intl }] }.
      Bloqueos (cu, ciclo, carrera, correo, vence): aquí se usan las filas con cu = "carga".
+     Parametros (clave, valor, descripcion, usuario, fecha): los límites de horas de A07–A15; la escribe la vista
+       Configuración (CU-003). Si falta la pestaña o un valor, valen los de los CU (40, 16, 24, 8, 20, 24 y 40 h).
    No usa nada de los otros archivos: todo lo de aquí empieza por "carga".
    ===================================================================== */
 
@@ -266,7 +268,7 @@ function cargaAbrir(ciclo, carrera) {
       }
       const fusion = fz ? fz.fusion : null;
       const avisos = [], componentes = [], d = g.desdoble && Number(g.desdoble.n) >= 2 && Number(g.desdoble.n) <= 9 ? g.desdoble : null;
-      const horas = (v, nombre) => numero(v) !== null ? numero(v) : (texto(v).trim() && avisos.push(nombre + " no numérico (\"" + v + "\"): se toma 0."), 0);
+      const horas = (v, nombre) => numero(v) !== null ? numero(v) : (texto(v).trim() && avisos.push(nombre + " no numérico ('" + v + "'): se toma 0."), 0);
       const ht = horas(g.ht, "HT"), hp = horas(g.hp, "HP"), th = g.th === undefined || g.th === "" ? ht + hp : horas(g.th, "TH");
       const poner = (letra, h) => (d && d.componente === letra ? Array.from({ length: Number(d.n) }, (_, i) => letra + (i + 1)) : [letra])
         .forEach(comp => componentes.push({ comp, horas: h, docente: "" }));
@@ -616,9 +618,10 @@ function cargaBuscarDocentes(ciclo, texto) {
 /**
  * Guarda la carga como versión nueva (una fila más en Cargas) y suelta el bloqueo. Antes: exige ser el director de
  * esa carrera, que el bloqueo siga siendo tuyo y que nadie haya guardado otra versión desde que abriste; limpia las
- * asignaciones y aplica las reglas A07–A15. Si un docente pasa de 40 h (A07) o falta el motivo de A12, NO se escribe.
+ * asignaciones y aplica las reglas A07–A15 con los límites de la pestaña Parametros. Si un docente pasa del máximo de horas
+ * (A07, 40 h) o falta el motivo de A12, NO se escribe.
  * ⬅ VIENE DE: CargaDocenteVista.html → guardar().
- * ↩ RESPUESTA: { guardado, version, fecha, advertencias, requiereMotivo }.
+ * ↩ RESPUESTA: { guardado, version, fecha, advertencias, requiereMotivo, limiteCargo }.
  * @param {string} ciclo
  * @param {string} carrera
  * @param {Array<{clave: string, comp: string, docente: string}>} asignaciones Los componentes con docente de la tabla.
@@ -671,6 +674,14 @@ function cargaGuardar(ciclo, carrera, asignaciones, versionBase, motivo) {
         dedicacion: texto(f[3]), cargo: texto(f[4]).trim(), tcOtra: texto(f[5]), noLectivas: texto(f[6]) };
     });
     if (!Array.isArray(asignaciones) || asignaciones.length > 5000) fallo("Las asignaciones no tienen el formato esperado.");
+
+    /* PASO 5b · 📥 SHEET · LEE "Parametros" (la escribe la vista Configuración, CU-003): los límites de horas de las reglas.
+       Si la pestaña no existe, o un valor no es un número mayor que 0, vale el de siempre (el que escriben los CU). */
+    const hojaParam = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Parametros");
+    const filasParam = hojaParam && hojaParam.getLastRow() > 1 ? hojaParam.getDataRange().getDisplayValues().slice(1) : [];
+    const limite = (clave, defecto) => { const f = filasParam.filter(x => texto(x[0]).trim() === clave)[0], v = f ? numero(f[1]) : null; return v !== null && v > 0 ? v : defecto; };
+    const L = { max: limite("HORAS_MAX_DOCENTE", 40), tcOtra: limite("HORAS_MAX_TC_OTRA_UNIV", 16), ordinario: limite("HORAS_MAX_ORDINARIO", 24),
+      minTp: limite("HORAS_MIN_TP", 8), avisoCargo: limite("HORAS_AVISO_CARGO", 20), maxCargo: limite("HORAS_MAX_CARGO", 24), tcTotal: limite("HORAS_TC_TOTAL", 40) };
 
     /* PASO 6 · 🔒 CANDADO: desde aquí hasta escribir, nadie más puede escribir en el Sheet. Si otro está guardando, se
        espera hasta 10 segundos; si no se libera, responde "La hoja está ocupada…". finally lo suelta siempre. */
@@ -755,8 +766,8 @@ function cargaGuardar(ciclo, carrera, asignaciones, versionBase, motivo) {
           codigo: x.s.codigo, semestre: x.s.semestre, dpto: x.s.dpto, intl: x.s.intl });
       });
 
-      /* 6g · REGLAS. Las horas de cada docente = sus componentes en TODAS las carreras: las cargas vigentes de las otras
-         más la nueva de esta. */
+      /* 6g · REGLAS, con los límites L del PASO 5b. Las horas de cada docente = sus componentes en TODAS las carreras: las
+         cargas vigentes de las otras más la nueva de esta. */
       const advertencias = [], nombres = {}, todasLasHoras = otras.concat(nuevas);
       let bloquea = false, requiereMotivo = false;
       /* A13 · componentes que quedan sin docente. */
@@ -769,34 +780,34 @@ function cargaGuardar(ciclo, carrera, asignaciones, versionBase, motivo) {
         const suyas = todasLasHoras.filter(es), aqui = nuevas.filter(es), sem = {};
         const h = Math.round(suyas.reduce((t, a) => t + (Number(a.horas) || 0), 0) * 100) / 100;
         const poner = (codigo, nivel, t) => advertencias.push({ codigo, nivel, docente, texto: t });
-        /* A07 · más de 40 h: impide guardar. */
-        if (h > 40) { bloquea = true; poner("A07", "bloqueo", "Supera las 40 h lectivas (" + h + " h). No se puede guardar."); }
+        /* A07 · más de L.max (40) h: impide guardar. */
+        if (h > L.max) { bloquea = true; poner("A07", "bloqueo", "Supera las " + L.max + " h lectivas (" + h + " h). No se puede guardar."); }
         /* A11 · varios cursos distintos en un mismo semestre de esta carrera. */
         aqui.forEach(a => { if (a.semestre != null) (sem[a.semestre] = sem[a.semestre] || new Set()).add(a.codigo); });
         Object.keys(sem).forEach(s => { if (sem[s].size > 1) poner("A11", "advertencia", "Dicta " + sem[s].size + " cursos distintos en " +
           sigla + ", semestre " + s + " (" + [...sem[s]].join(", ") + ")."); });
         /* Fuera del catálogo: se avisa y no se pueden aplicar las demás reglas. */
         if (!cat) return poner("—", "advertencia", "No está en la pestaña Docentes (" + h + " h en el ciclo).");
-        /* A08 · tiempo completo en otra universidad y más de 16 h. */
-        if (N(cat.tcOtra) === "SI" && h > 16) poner("A08", "advertencia", "Tiene tiempo completo en otra universidad y supera las 16 h (" + h + " h).");
-        /* A09 · ordinario con más de 24 h. */
-        if (N(cat.condicion) === "ORDINARIO" && h > 24) poner("A09", "advertencia", "Docente ordinario con más de 24 h (" + h + " h).");
-        /* A10 · tiempo parcial con menos de 8 h y algún curso no internacional. */
-        if (N(cat.dedicacion) === "TP" && h > 0 && h < 8 && suyas.some(a => !a.intl))
-          poner("A10", "advertencia", "Tiempo parcial con menos de 8 h (" + h + " h) y dicta cursos no internacionales.");
-        /* A12 · con cargo: más de 24 h exige un motivo (sin motivo no se guarda); más de 20 h, solo aviso. */
-        if (cat.cargo && h > 24) {
+        /* A08 · tiempo completo en otra universidad y más de L.tcOtra (16) h. */
+        if (N(cat.tcOtra) === "SI" && h > L.tcOtra) poner("A08", "advertencia", "Tiene tiempo completo en otra universidad y supera las " + L.tcOtra + " h (" + h + " h).");
+        /* A09 · ordinario con más de L.ordinario (24) h. */
+        if (N(cat.condicion) === "ORDINARIO" && h > L.ordinario) poner("A09", "advertencia", "Docente ordinario con más de " + L.ordinario + " h (" + h + " h).");
+        /* A10 · tiempo parcial con menos de L.minTp (8) h y algún curso no internacional. */
+        if (N(cat.dedicacion) === "TP" && h > 0 && h < L.minTp && suyas.some(a => !a.intl))
+          poner("A10", "advertencia", "Tiempo parcial con menos de " + L.minTp + " h (" + h + " h) y dicta cursos no internacionales.");
+        /* A12 · con cargo: más de L.maxCargo (24) h exige un motivo (sin motivo no se guarda); más de L.avisoCargo (20) h, solo aviso. */
+        if (cat.cargo && h > L.maxCargo) {
           requiereMotivo = requiereMotivo || !mot;
-          poner("A12", "motivo", "Tiene cargo (" + cat.cargo + ") y supera las 24 h (" + h + " h): " +
+          poner("A12", "motivo", "Tiene cargo (" + cat.cargo + ") y supera las " + L.maxCargo + " h (" + h + " h): " +
             (mot ? "se guarda con el motivo." : "escribe un motivo para guardar."));
-        } else if (cat.cargo && h > 20) poner("A12", "advertencia", "Tiene cargo (" + cat.cargo + ") y supera las 20 h (" + h + " h).");
+        } else if (cat.cargo && h > L.avisoCargo) poner("A12", "advertencia", "Tiene cargo (" + cat.cargo + ") y supera las " + L.avisoCargo + " h (" + h + " h).");
         /* A14 · dicta cursos de otro departamento (préstamo): solo informativo. */
         const prestamos = aqui.map(a => a.dpto).filter((d, i, l) => d && cat.departamento && d !== cat.departamento && l.indexOf(d) === i);
         if (prestamos.length) poner("A14", "info", "Es de " + cat.departamento + " y dicta cursos de " + prestamos.join(", ") + " (préstamo).");
-        /* A15 · tiempo completo cuyas horas lectivas + no lectivas no llegan a 40. */
+        /* A15 · tiempo completo cuyas horas lectivas + no lectivas no llegan a L.tcTotal (40). */
         const noLectivas = numero(cat.noLectivas);
-        if (N(cat.dedicacion) === "TC" && noLectivas !== null && h + noLectivas < 40)
-          poner("A15", "advertencia", "Tiempo completo: " + h + " h lectivas + " + noLectivas + " h no lectivas no llegan a 40 h.");
+        if (N(cat.dedicacion) === "TC" && noLectivas !== null && h + noLectivas < L.tcTotal)
+          poner("A15", "advertencia", "Tiempo completo: " + h + " h lectivas + " + noLectivas + " h no lectivas no llegan a " + L.tcTotal + " h.");
       });
       if (descartadas) advertencias.unshift({ codigo: "", nivel: "advertencia", docente: "",
         texto: "Se descartaron " + descartadas + " asignaciones que no corresponden a un componente del plan vigente." });
@@ -804,7 +815,7 @@ function cargaGuardar(ciclo, carrera, asignaciones, versionBase, motivo) {
       /* 6h · A07 o falta el motivo de A12: ↩ RESPUESTA con guardado = false. NO se escribe nada y el bloqueo sigue siendo
          tuyo para que corrijas. ➡ SIGUE EN CargaDocenteVista.html → guardar(): muestra el error y las advertencias. */
       if (bloquea || requiereMotivo)
-        return { ok: true, datos: { guardado: false, version: actual, fecha: "", advertencias, requiereMotivo } };
+        return { ok: true, datos: { guardado: false, version: actual, fecha: "", advertencias, requiereMotivo, limiteCargo: L.maxCargo } };
 
       /* 6i · 📤 SHEET · ESCRIBE una fila NUEVA al final de "Cargas": [ciclo, carrera, versión + 1, tu correo, fecha de Perú,
          motivo, JSON con las asignaciones limpias]. Primero se comprueba que el JSON quepa en una celda. La fila se deja
@@ -827,7 +838,7 @@ function cargaGuardar(ciclo, carrera, asignaciones, versionBase, motivo) {
 
       /* PASO 7 · ↩ RESPUESTA. ➡ SIGUE EN CargaDocenteVista.html → guardar(): vuelve a la tabla (inicio → cargaInicio) con
          "Guardado como vN" y las advertencias. */
-      return { ok: true, datos: { guardado: true, version: actual + 1, fecha, advertencias, requiereMotivo: false } };
+      return { ok: true, datos: { guardado: true, version: actual + 1, fecha, advertencias, requiereMotivo: false, limiteCargo: L.maxCargo } };
     } finally { candado.releaseLock(); }
   } catch (e) {
     if (e && e.cargaPrevisto) return { ok: false, error: e.message };
@@ -1129,7 +1140,7 @@ function cargaVersion(ciclo, carrera, n) {
       }
       const fusion = fz ? fz.fusion : null;
       const avisos = [], componentes = [], d = g.desdoble && Number(g.desdoble.n) >= 2 && Number(g.desdoble.n) <= 9 ? g.desdoble : null;
-      const horas = (v, nombre) => numero(v) !== null ? numero(v) : (texto(v).trim() && avisos.push(nombre + " no numérico (\"" + v + "\"): se toma 0."), 0);
+      const horas = (v, nombre) => numero(v) !== null ? numero(v) : (texto(v).trim() && avisos.push(nombre + " no numérico ('" + v + "'): se toma 0."), 0);
       const ht = horas(g.ht, "HT"), hp = horas(g.hp, "HP"), th = g.th === undefined || g.th === "" ? ht + hp : horas(g.th, "TH");
       const poner = (letra, h) => (d && d.componente === letra ? Array.from({ length: Number(d.n) }, (_, i) => letra + (i + 1)) : [letra])
         .forEach(comp => componentes.push({ comp, horas: h, docente: "" }));
@@ -1236,6 +1247,14 @@ function cargaRestaurar(ciclo, carrera, n) {
         dedicacion: texto(f[3]), cargo: texto(f[4]).trim(), tcOtra: texto(f[5]), noLectivas: texto(f[6]) };
     });
 
+    /* PASO 4b · 📥 SHEET · LEE "Parametros" (la escribe la vista Configuración, CU-003): los límites de horas de las reglas.
+       Si la pestaña no existe, o un valor no es un número mayor que 0, vale el de siempre (el que escriben los CU). */
+    const hojaParam = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Parametros");
+    const filasParam = hojaParam && hojaParam.getLastRow() > 1 ? hojaParam.getDataRange().getDisplayValues().slice(1) : [];
+    const limite = (clave, defecto) => { const f = filasParam.filter(x => texto(x[0]).trim() === clave)[0], v = f ? numero(f[1]) : null; return v !== null && v > 0 ? v : defecto; };
+    const L = { max: limite("HORAS_MAX_DOCENTE", 40), tcOtra: limite("HORAS_MAX_TC_OTRA_UNIV", 16), ordinario: limite("HORAS_MAX_ORDINARIO", 24),
+      minTp: limite("HORAS_MIN_TP", 8), avisoCargo: limite("HORAS_AVISO_CARGO", 20), maxCargo: limite("HORAS_MAX_CARGO", 24), tcTotal: limite("HORAS_TC_TOTAL", 40) };
+
     /* PASO 5 · 🔒 CANDADO. */
     const candado = LockService.getScriptLock();
     try { candado.waitLock(10000); } catch (e) { fallo("La hoja está ocupada con otro guardado; vuelve a intentarlo en unos segundos."); }
@@ -1313,7 +1332,7 @@ function cargaRestaurar(ciclo, carrera, n) {
           codigo: x.s.codigo, semestre: x.s.semestre, dpto: x.s.dpto, intl: x.s.intl });
       });
 
-      /* 5f · REGLAS A07–A15 (las mismas que al guardar), con el motivo que tenía la versión n. */
+      /* 5f · REGLAS A07–A15 (las mismas que al guardar, con los límites L del PASO 4b), con el motivo que tenía la versión n. */
       const advertencias = [], nombres = {}, todasLasHoras = otras.concat(nuevas), motivo = v.motivo;
       let bloquea = false, requiereMotivo = false;
       const libres = secciones.reduce((t, s) => t + s.componentes.length, 0) - nuevas.length;
@@ -1324,25 +1343,25 @@ function cargaRestaurar(ciclo, carrera, n) {
         const suyas = todasLasHoras.filter(es), aqui = nuevas.filter(es), sem = {};
         const h = Math.round(suyas.reduce((t, a) => t + (Number(a.horas) || 0), 0) * 100) / 100;
         const poner = (codigo, nivel, t) => advertencias.push({ codigo, nivel, docente, texto: t });
-        if (h > 40) { bloquea = true; poner("A07", "bloqueo", "Supera las 40 h lectivas (" + h + " h). No se puede guardar."); }
+        if (h > L.max) { bloquea = true; poner("A07", "bloqueo", "Supera las " + L.max + " h lectivas (" + h + " h). No se puede guardar."); }
         aqui.forEach(a => { if (a.semestre != null) (sem[a.semestre] = sem[a.semestre] || new Set()).add(a.codigo); });
         Object.keys(sem).forEach(s => { if (sem[s].size > 1) poner("A11", "advertencia", "Dicta " + sem[s].size + " cursos distintos en " +
           sigla + ", semestre " + s + " (" + [...sem[s]].join(", ") + ")."); });
         if (!cat) return poner("—", "advertencia", "No está en la pestaña Docentes (" + h + " h en el ciclo).");
-        if (N(cat.tcOtra) === "SI" && h > 16) poner("A08", "advertencia", "Tiene tiempo completo en otra universidad y supera las 16 h (" + h + " h).");
-        if (N(cat.condicion) === "ORDINARIO" && h > 24) poner("A09", "advertencia", "Docente ordinario con más de 24 h (" + h + " h).");
-        if (N(cat.dedicacion) === "TP" && h > 0 && h < 8 && suyas.some(a => !a.intl))
-          poner("A10", "advertencia", "Tiempo parcial con menos de 8 h (" + h + " h) y dicta cursos no internacionales.");
-        if (cat.cargo && h > 24) {
+        if (N(cat.tcOtra) === "SI" && h > L.tcOtra) poner("A08", "advertencia", "Tiene tiempo completo en otra universidad y supera las " + L.tcOtra + " h (" + h + " h).");
+        if (N(cat.condicion) === "ORDINARIO" && h > L.ordinario) poner("A09", "advertencia", "Docente ordinario con más de " + L.ordinario + " h (" + h + " h).");
+        if (N(cat.dedicacion) === "TP" && h > 0 && h < L.minTp && suyas.some(a => !a.intl))
+          poner("A10", "advertencia", "Tiempo parcial con menos de " + L.minTp + " h (" + h + " h) y dicta cursos no internacionales.");
+        if (cat.cargo && h > L.maxCargo) {
           requiereMotivo = requiereMotivo || !motivo;
-          poner("A12", "motivo", "Tiene cargo (" + cat.cargo + ") y supera las 24 h (" + h + " h): " +
+          poner("A12", "motivo", "Tiene cargo (" + cat.cargo + ") y supera las " + L.maxCargo + " h (" + h + " h): " +
             (motivo ? "se guarda con el motivo." : "escribe un motivo para guardar."));
-        } else if (cat.cargo && h > 20) poner("A12", "advertencia", "Tiene cargo (" + cat.cargo + ") y supera las 20 h (" + h + " h).");
+        } else if (cat.cargo && h > L.avisoCargo) poner("A12", "advertencia", "Tiene cargo (" + cat.cargo + ") y supera las " + L.avisoCargo + " h (" + h + " h).");
         const prestamos = aqui.map(a => a.dpto).filter((d, i, l) => d && cat.departamento && d !== cat.departamento && l.indexOf(d) === i);
         if (prestamos.length) poner("A14", "info", "Es de " + cat.departamento + " y dicta cursos de " + prestamos.join(", ") + " (préstamo).");
         const noLectivas = numero(cat.noLectivas);
-        if (N(cat.dedicacion) === "TC" && noLectivas !== null && h + noLectivas < 40)
-          poner("A15", "advertencia", "Tiempo completo: " + h + " h lectivas + " + noLectivas + " h no lectivas no llegan a 40 h.");
+        if (N(cat.dedicacion) === "TC" && noLectivas !== null && h + noLectivas < L.tcTotal)
+          poner("A15", "advertencia", "Tiempo completo: " + h + " h lectivas + " + noLectivas + " h no lectivas no llegan a " + L.tcTotal + " h.");
       });
       if (descartadas) advertencias.unshift({ codigo: "", nivel: "advertencia", docente: "",
         texto: "Se descartaron " + descartadas + " asignaciones que no corresponden a un componente del plan vigente." });

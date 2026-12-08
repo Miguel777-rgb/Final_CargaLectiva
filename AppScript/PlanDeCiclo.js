@@ -327,7 +327,7 @@ function planInterpretar(texto, carrera) {
     const hora = (t, nombre, avisos) => {
       if (t === "") return 0;
       if (/^\d+([.,]\d+)?$/.test(t)) return Number(t.replace(",", "."));
-      avisos.push(nombre + " no reconocido: \"" + t + "\"");
+      avisos.push(nombre + " no reconocido: '" + t + "'");
       return t;
     };
 
@@ -342,7 +342,7 @@ function planInterpretar(texto, carrera) {
       if (otra && otra !== c.sigla && otra !== N(c.nombre)) { descartadas++; return; }
       /* SEMESTRE "4" = semestre 4, grupo 1; "1-2" = semestre 1, grupo 2. */
       const avisos = [], textoSem = celda(f, "semestre"), sem = /^(\d{1,2})(?:\s*-\s*(\d{1,2}))?$/.exec(textoSem);
-      if (!sem) avisos.push(textoSem ? "Semestre no reconocido: \"" + textoSem + "\"" : "Sin semestre");
+      if (!sem) avisos.push(textoSem ? "Semestre no reconocido: '" + textoSem + "'" : "Sin semestre");
       const ht = hora(celda(f, "ht"), "HT", avisos), hp = hora(celda(f, "hp"), "HP", avisos);
       const numeros = typeof ht === "number" && typeof hp === "number";
       const th = celda(f, "th") ? hora(celda(f, "th"), "TOTAL", avisos) : numeros ? ht + hp : "";
@@ -351,7 +351,7 @@ function planInterpretar(texto, carrera) {
       const clave = codigo || "NOMBRE " + N(nombre);
       let a = porClave[clave];
       if (!a) asignaturas.push(a = porClave[clave] = { codigo, nombre, malla: celda(f, "malla"), semestre: sem ? Number(sem[1]) : null, dpto: celda(f, "dpto"), grupos: [] });
-      else if (N(nombre) !== N(a.nombre)) avisos.push("Nombre distinto al de la primera fila: \"" + nombre + "\"");
+      else if (N(nombre) !== N(a.nombre)) avisos.push("Nombre distinto al de la primera fila: '" + nombre + "'");
       /* Grupo repetido (o 0): se le da el siguiente libre, con aviso. */
       const libre = Math.max(0, ...a.grupos.map(g => g.n)) + 1;
       let n = sem ? Number(sem[2] || 1) : libre;
@@ -528,7 +528,7 @@ function planGuardar(ciclo, carrera, contenido, versionBase) {
       const codigo = codigoDe(a.codigo), nombre = texto(a.nombre, L.nombre), grupos = Array.isArray(a.grupos) ? a.grupos : [], vistos = {};
       if (codigo && codigos[codigo]) fallo("Código repetido en el plan: " + codigo + ".");
       codigos[codigo] = true;
-      if (!grupos.length || grupos.length > L.grupos) fallo("\"" + (codigo || nombre) + "\" debe tener entre 1 y " + L.grupos + " grupos.");
+      if (!grupos.length || grupos.length > L.grupos) fallo("'" + (codigo || nombre) + "' debe tener entre 1 y " + L.grupos + " grupos.");
       return {
         codigo, nombre, malla: texto(a.malla, L.texto), semestre: entero(a.semestre, 0, 99), dpto: texto(a.dpto, L.texto),
         grupos: grupos.map(objeto).map(g => {

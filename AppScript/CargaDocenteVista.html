@@ -106,7 +106,7 @@
            Escribir en él llama a tocar() (✎ solo memoria: marca que hay cambios). -->
       <div x-show="editable() && (requiereMotivo || motivo)">
         <label>Motivo (A12)</label>
-        <textarea x-model="motivo" @input="tocar()" style="min-height: 60px" placeholder="Por qué un docente con cargo pasa de 24 h"></textarea>
+        <textarea x-model="motivo" @input="tocar()" style="min-height: 60px" :placeholder="'Por qué un docente con cargo pasa de ' + limiteCargo + ' h'"></textarea>
       </div>
 
       <!-- PANEL HISTORIAL (lo llena historial()). "Ver" → version(n) → cargaVersion · "Restaurar" → restaurar(n) → cargaRestaurar.
@@ -283,23 +283,24 @@
          edición guardada mientras ves una versión · vistaVersion: número de la versión que se ve (0 = ninguna)
          versiones: el historial · masivo: texto pegado y resultado de interpretar · busqueda, resultados, total: el
          buscador · elegido: el último docente "Usar" · enfocado: el último campo de docente que tocaste
-         advertencias, requiereMotivo, motivo: lo que devuelve Guardar · cambios: hay algo sin guardar
+         advertencias, requiereMotivo, motivo, limiteCargo (horas de A12 en Parametros): lo que devuelve Guardar · cambios: hay algo sin guardar
          actividad: tocaste algo (lo mira el latido) · reloj: el latido de 5 min */
       ocupado: "", error: "", exito: "", listo: false, pedida: "",
       ciclos: [], ciclo: "", carreras: [],
       doc: null, anterior: null, vistaVersion: 0, versiones: [],
       masivo: { texto: "", resultado: null },
       busqueda: "", resultados: [], total: 0, elegido: "", enfocado: null,
-      advertencias: [], requiereMotivo: false, motivo: "",
+      advertencias: [], requiereMotivo: false, motivo: "", limiteCargo: 24,
       cambios: false, actividad: false, reloj: null,
 
       /* =================================================================
          ARRANQUE (Alpine lo llama solo, al crear el componente)
          ================================================================= */
       init() {
-        /* La primera vez que se muestra esta vista (botón de la barra o de Inicio cambia $store.nav.vista), pide la tabla.
-           ➡ SIGUE EN inicio(), abajo. ALPINE · navegación: $watch vigila $store.nav.vista. */
-        this.$watch("$store.nav.vista", v => { if (v === "carga" && !this.listo) this.inicio(); });
+        /* Cada vez que se muestra esta vista (botón de la barra o de Inicio cambia $store.nav.vista) sin una carga abierta, pide
+           la tabla de nuevo: así aparecen los ciclos y carreras que se agregaron en Configuración. Con una carga abierta no se
+           toca nada (CU-002 FA-066). ➡ SIGUE EN inicio(), abajo. ALPINE · navegación: $watch vigila $store.nav.vista. */
+        this.$watch("$store.nav.vista", v => { if (v === "carga" && !this.ocupado && (!this.listo || !this.doc)) this.inicio(); });
         if (Alpine.store("nav").vista === "carga") this.inicio();
         /* Si se cierra o recarga la pestaña con una carga en edición (aunque se esté viendo una versión), intenta soltar el
            bloqueo sin esperar respuesta. 📡 → SERVIDOR: CargaDocente.js → cargaSalir. Si no alcanza, vence a los 30 min.
@@ -348,7 +349,7 @@
           finally { this.ocupado = ""; }
         }
         if (!r) return;
-        /* PASO 4 · La tabla se repinta sola (x-for="c in carreras"). listo = true: no se vuelve a pedir al volver a la vista.
+        /* PASO 4 · La tabla se repinta sola (x-for="c in carreras"). listo = true: ya hay datos en la tabla.
            ALPINE · x-for con datos del servidor. */
         Object.assign(this, { listo: true, ciclos: r.ciclos, ciclo: r.ciclo, carreras: r.carreras });
       },
@@ -495,7 +496,7 @@
                asignaciones() (justo arriba) junta los docentes escritos; las horas NO se mandan: el servidor las toma del plan.
                doc.version es la versión con la que abriste: el servidor rechaza si alguien guardó otra entre medio.
                Allí se aplican las reglas A07–A15, se escribe la fila nueva en Cargas y se borra tu bloqueo.
-               Sheet: 📥 Usuarios, Ciclos, Carreras, Docentes, Bloqueos, Planes, Cargas · 📤 Cargas · 🗑 Bloqueos · 🔒 candado */
+               Sheet: 📥 Usuarios, Ciclos, Carreras, Docentes, Parametros, Bloqueos, Planes, Cargas · 📤 Cargas · 🗑 Bloqueos · 🔒 candado */
             const respuesta = await new Promise((listo, mal) => google.script.run
               .withSuccessHandler(listo)
               .withFailureHandler(mal)
@@ -523,6 +524,7 @@
            ALPINE · x-for con datos del servidor: x-for="(a, i) in advertencias". */
         this.advertencias = r.advertencias;
         this.requiereMotivo = r.requiereMotivo;
+        if (r.limiteCargo) this.limiteCargo = r.limiteCargo;
         if (!r.guardado) {
           /* PASO 4b · No se guardó (A07, o falta el motivo de A12): sigues en la carga para corregir. Nada cambió en el Sheet. */
           this.error = r.requiereMotivo && !r.advertencias.some(a => a.nivel === "bloqueo")
@@ -716,11 +718,12 @@
          ACCIÓN · Botón "Restaurar" de una versión del historial
          ================================================================= */
       async restaurar(n) {
-        /* PASO 1 · Confirma: se creará una versión NUEVA con el contenido de la vn (y se pierde lo no guardado).
+        /* PASO 1 · Confirma: se creará una versión NUEVA con el contenido de la vn. Desde la edición (CU-002 FA-058) avisa que
+           se pierde lo no guardado; desde la consulta en solo lectura (FA-008), no hay nada que perder.
            ALPINE · en espera: "Restaurando…" en esa fila. */
-        const aviso = this.cambios ? " Perderás los cambios sin guardar." : "";
-        if (!confirm("Se creará una versión nueva con el contenido de la v" + n + "." + aviso + " ¿Continuar?")) return;
         const d = this.anterior || this.doc;
+        const aviso = d && d.modo === "edicion" ? " Perderás los cambios sin guardar." : "";
+        if (!confirm("Se creará una versión nueva con el contenido de la v" + n + "." + aviso + " ¿Continuar?")) return;
         this.pedida = n;
         let r = null;
         if (!this.ocupado) {
@@ -730,7 +733,7 @@
           try {
             /* PASO 2 · 📡 → SERVIDOR: CargaDocente.js → cargaRestaurar(ciclo, carrera, n). Vuelve a pasar las reglas y agrega la
                fila nueva en Cargas.
-               Sheet: 📥 Usuarios, Ciclos, Carreras, Docentes, Bloqueos, Planes, Cargas · 📤 Cargas · 🔒 candado */
+               Sheet: 📥 Usuarios, Ciclos, Carreras, Docentes, Parametros, Bloqueos, Planes, Cargas · 📤 Cargas · 🔒 candado */
             const respuesta = await new Promise((listo, mal) => google.script.run
               .withSuccessHandler(listo)
               .withFailureHandler(mal)

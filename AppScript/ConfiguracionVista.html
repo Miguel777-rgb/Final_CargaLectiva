@@ -1,0 +1,475 @@
+<!-- =====================================================================
+     ConfiguracionVista.html · vista del CU-003 "Configurar el sistema" (su servidor: Configuracion.js)
+     ---------------------------------------------------------------------
+     Arriba está el marcado (lo que se ve) y abajo, en el bloque de JavaScript, el componente
+     "configuracion" con un método por acción. Cada método que habla con el servidor llama a la función de
+     mismo verbo con prefijo "config" (guardarCarrera() → configGuardarCarrera).
+     QUÉ DISPARA CADA BOTÓN (método de abajo → función de Configuracion.js)
+       Abrir la vista ........................ inicio()            → configInicio
+       "Parámetros", "Ciclos", "Carreras", "Usuarios", "Docentes" (pestañas) → cambiar(id) (no llama al servidor)
+       "Guardar" de un parámetro ............. guardarParametro(p) → configGuardarParametro
+       "Agregar ciclo" ....................... agregarCiclo()      → configAgregarCiclo
+       "Nueva carrera" / "Nueva cuenta" / "Nuevo docente" / "Editar" → nuevo(tipo) / editar(tipo, fila) (no llaman al servidor)
+       "Guardar" del formulario .............. guardarFormulario() → guardarCarrera() / guardarUsuario() / guardarDocente()
+                                               → configGuardarCarrera / configGuardarUsuario / configGuardarDocente
+       "Cancelar" del formulario ............. cancelar() (no llama al servidor)
+       "Quitar" de una cuenta ................ quitarUsuario(u)    → configQuitarUsuario
+     Solo el director ve los botones que cambian algo; el coordinador ve todo en solo lectura.
+     DÓNDE MIRAR
+       Qué pestañas del Sheet toca cada llamada: la línea "Sheet:" de su comentario 📡 (abajo) y el cuadro
+       "QUÉ PESTAÑAS TOCA CADA FUNCIÓN" de Configuracion.js. Lo que pidió el docente con Alpine: busca "ALPINE ·".
+     ===================================================================== -->
+<!-- ALPINE · navegación: x-show muestra esta sección cuando $store.nav.vista es 'config' (la cambian la barra y
+     el botón de Inicio). x-data="configuracion" es el componente del bloque de JavaScript de abajo. -->
+<section x-show="$store.nav.vista === 'config'" x-data="configuracion" x-cloak>
+  <!-- Título. ALPINE · en espera: "Cargando…" mientras dura configInicio. -->
+  <div class="fila">
+    <h2>Configuración</h2>
+    <span class="suave" x-show="ocupado === 'inicio'">Cargando…</span>
+    <span class="marca lectura" x-show="listo && !puedeEditar">Solo lectura: solo el director edita la configuración</span>
+  </div>
+  <!-- Mensajes: rojo = this.error (lo pone cualquier método si el servidor responde con error); verde = this.exito. -->
+  <p class="error" x-show="error && !formulario" x-text="error"></p>
+  <p class="exito" x-show="exito" x-text="exito"></p>
+
+  <!-- PESTAÑAS DE LA VISTA: cambian this.pestana (no llaman al servidor); el número es cuántos elementos tiene cada una.
+       ALPINE · x-for: x-for="p in pestanas". -->
+  <div class="fila" x-show="listo">
+    <template x-for="p in pestanas" :key="p.id">
+      <button :class="{ activo: pestana === p.id }" @click="cambiar(p.id)" x-text="p.titulo + ' (' + cuantos(p.id) + ')'"></button>
+    </template>
+  </div>
+
+  <!-- PARÁMETROS: los límites de horas de las reglas de la carga docente. "Guardar" → guardarParametro(p) → configGuardarParametro.
+       ALPINE · x-for con datos del servidor: x-for="p in parametros" (los deja inicio(), PASO 4).
+       ALPINE · en espera: "Guardando…" en la fila del parámetro. -->
+  <div class="panel" x-show="listo && pestana === 'parametros'">
+    <p class="suave">Límites de horas semanales que aplican las reglas A07 a A15 al guardar la carga docente.</p>
+    <div class="tabla">
+      <table>
+        <thead><tr><th>Parámetro</th><th>Regla</th><th>Descripción</th><th class="num">Valor (h)</th><th>Actualizado por</th><th>Fecha</th><th x-show="puedeEditar"></th></tr></thead>
+        <tbody>
+          <template x-for="p in parametros" :key="p.clave">
+            <tr>
+              <td x-text="p.clave"></td><td x-text="p.regla"></td><td x-text="p.descripcion"></td>
+              <td class="num">
+                <span x-show="!puedeEditar" x-text="p.valor"></span>
+                <input x-show="puedeEditar" type="number" min="1" max="80" style="width: 80px" x-model="valores[p.clave]" @keydown.enter="guardarParametro(p)">
+              </td>
+              <td x-text="p.porDefecto ? 'Valor por defecto' : p.usuario"></td><td x-text="fechaCorta(p.fecha)"></td>
+              <td x-show="puedeEditar">
+                <button class="chico" :disabled="!!ocupado" @click="guardarParametro(p)"
+                        x-text="ocupado === 'parametro' && pedida === p.clave ? 'Guardando…' : 'Guardar'"></button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CICLOS: "Agregar ciclo" → agregarCiclo() → configAgregarCiclo.
+       ALPINE · x-for con datos del servidor: x-for="c in ciclos". ALPINE · en espera: "Agregando…". -->
+  <div class="panel" x-show="listo && pestana === 'ciclos'">
+    <p class="suave">El último ciclo de la lista es el que abren por defecto "Registrar plan de ciclo" y "Carga docente".</p>
+    <div class="fila" x-show="puedeEditar">
+      <input x-model="nuevoCiclo" placeholder="Nuevo ciclo, por ejemplo 2027-1" @keydown.enter="agregarCiclo()">
+      <button class="primario" :disabled="!!ocupado" @click="agregarCiclo()" x-text="ocupado === 'ciclo' ? 'Agregando…' : 'Agregar ciclo'"></button>
+    </div>
+    <table>
+      <thead><tr><th>Ciclo</th></tr></thead>
+      <tbody><template x-for="c in ciclos" :key="c"><tr><td x-text="c"></td></tr></template></tbody>
+    </table>
+  </div>
+
+  <!-- CARRERAS: "Nueva carrera" / "Editar" abren el formulario. ALPINE · x-for con datos del servidor: x-for="c in carreras". -->
+  <div class="panel" x-show="listo && pestana === 'carreras'">
+    <div class="fila" x-show="puedeEditar"><button class="primario" :disabled="!!ocupado" @click="nuevo('carrera')">Nueva carrera</button></div>
+    <table>
+      <thead><tr><th>Sigla</th><th>Nombre</th><th>Departamento</th><th x-show="puedeEditar"></th></tr></thead>
+      <tbody>
+        <template x-for="c in carreras" :key="c.sigla">
+          <tr><td x-text="c.sigla"></td><td x-text="c.nombre"></td><td x-text="c.departamento"></td>
+            <td x-show="puedeEditar"><button class="chico" :disabled="!!ocupado" @click="editar('carrera', c)">Editar</button></td></tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- USUARIOS: "Nueva cuenta" / "Editar" abren el formulario; "Quitar" → quitarUsuario(u) → configQuitarUsuario (no en tu cuenta).
+       ALPINE · x-for con datos del servidor: x-for="u in usuarios". ALPINE · en espera: "Quitando…" en esa fila. -->
+  <div class="panel" x-show="listo && pestana === 'usuarios'">
+    <div class="fila" x-show="puedeEditar"><button class="primario" :disabled="!!ocupado" @click="nuevo('usuario')">Nueva cuenta</button></div>
+    <table>
+      <thead><tr><th>Correo</th><th>Rol</th><th>Carreras</th><th>Departamento</th><th x-show="puedeEditar"></th></tr></thead>
+      <tbody>
+        <template x-for="u in usuarios" :key="u.correo">
+          <tr><td x-text="u.correo"></td><td x-text="u.rol"></td><td x-text="u.carreras || '—'"></td><td x-text="u.departamento || '—'"></td>
+            <td x-show="puedeEditar">
+              <button class="chico" :disabled="!!ocupado" @click="editar('usuario', u)">Editar</button>
+              <button class="chico peligro" x-show="u.correo !== correo" :disabled="!!ocupado" @click="quitarUsuario(u)"
+                      x-text="ocupado === 'quitar' && pedida === u.correo ? 'Quitando…' : 'Quitar'"></button>
+            </td></tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- DOCENTES: el catálogo que usan la carga docente y sus reglas. "Nuevo docente" / "Editar" abren el formulario.
+       ALPINE · x-for con datos del servidor: x-for="d in docentesFiltrados" (lo que trajo inicio(), filtrado en el navegador). -->
+  <div class="panel" x-show="listo && pestana === 'docentes'">
+    <div class="fila">
+      <input x-model="filtro" size="40" placeholder="Filtrar por nombre, departamento o cargo">
+      <button class="primario" x-show="puedeEditar" :disabled="!!ocupado" @click="nuevo('docente')">Nuevo docente</button>
+    </div>
+    <div class="tabla">
+      <table>
+        <thead><tr><th>Docente</th><th>Departamento</th><th>Condición</th><th>Dedicación</th><th>Cargo</th><th>TC en otra universidad</th>
+          <th class="num">Horas no lectivas</th><th x-show="puedeEditar"></th></tr></thead>
+        <tbody>
+          <template x-for="d in docentesFiltrados" :key="d.docente">
+            <tr><td x-text="d.docente"></td><td x-text="d.departamento"></td><td x-text="d.condicion || '—'"></td><td x-text="d.dedicacion || '—'"></td>
+              <td x-text="d.cargo || '—'"></td><td x-text="d.tcOtra || '—'"></td><td class="num" x-text="d.noLectivas || '—'"></td>
+              <td x-show="puedeEditar"><button class="chico" :disabled="!!ocupado" @click="editar('docente', d)">Editar</button></td></tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FORMULARIO (ventana): lo abren nuevo(tipo) y editar(tipo, fila). En una edición, la clave (sigla, correo o nombre del docente)
+       no se cambia. "Guardar" → guardarFormulario() → guardarCarrera / guardarUsuario / guardarDocente.
+       ALPINE · en espera: "Guardando…" y los botones deshabilitados. -->
+  <template x-if="formulario">
+    <div class="dialogo"><div>
+      <h3 x-text="tituloFormulario()"></h3>
+      <template x-if="formulario.tipo === 'carrera'">
+        <div class="fila">
+          <label>Sigla <input x-model="formulario.datos.sigla" :readonly="!formulario.nuevo" size="8" placeholder="ING"></label>
+          <label>Nombre <input x-model="formulario.datos.nombre" size="40"></label>
+          <label>Departamento <input x-model="formulario.datos.departamento" list="configDepartamentos" size="10" placeholder="DIMA"></label>
+        </div>
+      </template>
+      <template x-if="formulario.tipo === 'usuario'">
+        <div class="fila">
+          <label>Correo <input x-model="formulario.datos.correo" :readonly="!formulario.nuevo" size="32" placeholder="cuenta@ulasalle.edu.pe"></label>
+          <label>Rol <select x-model="formulario.datos.rol"><option value="coordinador">coordinador</option><option value="director">director</option></select></label>
+          <label x-show="formulario.datos.rol === 'coordinador'">Carreras <input x-model="formulario.datos.carreras" size="20" placeholder="ING, ICO"></label>
+          <label x-show="formulario.datos.rol === 'director'">Departamento <input x-model="formulario.datos.departamento" list="configDepartamentos" size="10" placeholder="DIMA"></label>
+        </div>
+      </template>
+      <template x-if="formulario.tipo === 'docente'">
+        <div class="fila">
+          <label>Docente <input x-model="formulario.datos.docente" :readonly="!formulario.nuevo" size="40" placeholder="Apellidos y nombres"></label>
+          <label>Departamento <input x-model="formulario.datos.departamento" list="configDepartamentos" size="10" placeholder="DIMA"></label>
+          <label>Condición <input x-model="formulario.datos.condicion" list="configCondiciones" size="14"></label>
+          <label>Dedicación <select x-model="formulario.datos.dedicacion"><option value="">—</option><option value="TC">TC</option><option value="TP">TP</option></select></label>
+          <label>Cargo <input x-model="formulario.datos.cargo" size="24"></label>
+          <label>TC en otra universidad <select x-model="formulario.datos.tcOtra"><option value="">—</option><option value="No">No</option><option value="Sí">Sí</option></select></label>
+          <label>Horas no lectivas <input type="number" min="0" max="40" style="width: 80px" x-model="formulario.datos.noLectivas"></label>
+        </div>
+      </template>
+      <p class="error" x-show="error" x-text="error"></p>
+      <div class="fila">
+        <button class="primario" :disabled="!!ocupado" @click="guardarFormulario()" x-text="ocupado === 'formulario' ? 'Guardando…' : 'Guardar'"></button>
+        <button :disabled="!!ocupado" @click="cancelar()">Cancelar</button>
+      </div>
+    </div></div>
+  </template>
+  <!-- Sugerencias de los formularios. ALPINE · x-for con datos del servidor: los departamentos que trajo configInicio. -->
+  <datalist id="configDepartamentos"><template x-for="d in departamentos" :key="d"><option :value="d"></option></template></datalist>
+  <datalist id="configCondiciones"><option value="Ordinario"></option><option value="Contratado"></option></datalist>
+</section>
+
+<script>
+  /* =====================================================================
+     Componente "configuracion": la memoria y los métodos de la sección del CU-003 (arriba, x-data="configuracion").
+     ---------------------------------------------------------------------
+     CÓMO LEER ESTE BLOQUE
+     • Los métodos están en el orden en que se usan: abrir la vista → pestañas → parámetros → ciclos → formulario
+       (carreras, cuentas, docentes) → quitar una cuenta. Cada método se lee de arriba abajo (PASO 1, 2…).
+     • Marcas:
+         📡 → SERVIDOR    aquí sale la llamada a Configuracion.js (google.script.run). Allí sigue la historia.
+         ⬅ VUELVE         aquí llega la respuesta { ok, datos } o { ok: false, error }.
+         Sheet:           debajo de cada 📡: qué pestañas lee (📥), escribe (📤) o borra (🗑) y si usa el 🔒.
+         ALPINE ·         lo que pidió el docente con Alpine: navegación, en espera y x-for con datos del servidor.
+     • ALPINE · en espera. Todas las llamadas al servidor siguen el mismo patrón, escrito en cada método:
+         1. Si ya hay una llamada en curso (ocupado no está vacío), el clic no hace nada.
+         2. this.ocupado = "acción": deshabilita los botones (:disabled="!!ocupado") y cambia el texto del botón
+            pulsado ("Guardando…"); se borran los mensajes.
+         3. google.script.run.withSuccessHandler(…).withFailureHandler(…)["configX"](…) envuelto en una promesa.
+            Si la respuesta no es ok (o falló la red), el mensaje queda en this.error.
+         4. finally: this.ocupado = "" (los botones se habilitan siempre, salga bien o mal).
+     • Comentarios solo con barra y asterisco: Apps Script quita los comentarios de los scripts de las vistas y
+       confundiría dos barras dentro de un texto con un comentario.
+     ===================================================================== */
+  document.addEventListener("alpine:init", () => {
+    Alpine.data("configuracion", () => ({
+      /* ---------- Memoria del componente ----------
+         ocupado: acción en curso ("" = ninguna) · pedida: qué fila pidió (para "Guardando…" en esa fila) · error / exito
+         listo: ya llegaron los datos · correo, puedeEditar: quién eres · pestana: la pestaña que se ve
+         parametros, valores (lo escrito en cada campo), ciclos, carreras, usuarios, docentes, departamentos: lo que trajo el servidor
+         nuevoCiclo, filtro: lo escrito · formulario: { tipo, nuevo, datos } o null */
+      ocupado: "", pedida: "", error: "", exito: "", listo: false, correo: "", puedeEditar: false, pestana: "parametros",
+      pestanas: [{ id: "parametros", titulo: "Parámetros" }, { id: "ciclos", titulo: "Ciclos" }, { id: "carreras", titulo: "Carreras" },
+        { id: "usuarios", titulo: "Usuarios" }, { id: "docentes", titulo: "Docentes" }],
+      parametros: [], valores: {}, ciclos: [], carreras: [], usuarios: [], docentes: [], departamentos: [],
+      nuevoCiclo: "", filtro: "", formulario: null,
+
+      /* =================================================================
+         ARRANQUE (Alpine lo llama solo, al crear el componente)
+         ================================================================= */
+      init() {
+        /* Cada vez que se muestra esta vista (botón de la barra o de Inicio), pide los datos de nuevo, salvo con el formulario
+           abierto. ➡ SIGUE EN inicio(), abajo. ALPINE · navegación: $watch vigila $store.nav.vista. */
+        this.$watch("$store.nav.vista", v => { if (v === "config" && !this.formulario) this.inicio(); });
+        if (Alpine.store("nav").vista === "config") this.inicio();
+      },
+
+      /* =================================================================
+         ACCIÓN · Abrir la vista "Configuración"
+         ================================================================= */
+      async inicio() {
+        if (this.ocupado) return;
+        /* PASO 1 · ALPINE · en espera: "Cargando…" junto al título. */
+        this.ocupado = "inicio";
+        this.error = "";
+        this.exito = "";
+        let d = null;
+        try {
+          /* PASO 2 · 📡 → SERVIDOR: Configuracion.js → configInicio().
+             Sheet: 📥 Usuarios, Parametros, Ciclos, Carreras, Docentes */
+          const r = await new Promise((listo, mal) => google.script.run
+            .withSuccessHandler(listo)
+            .withFailureHandler(mal)
+            ["configInicio"]());
+          /* PASO 3 · ⬅ VUELVE con { correo, puedeEditar, parametros, ciclos, carreras, usuarios, docentes, departamentos }. */
+          if (!r || !r.ok) throw new Error((r && r.error) || "Respuesta vacía del servidor.");
+          d = r.datos;
+        } catch (e) { this.error = (e && e.message) || String(e); }
+        finally { this.ocupado = ""; }
+        /* PASO 4 · Las tablas se repintan solas. valores = lo que muestra cada campo de parámetro.
+           ALPINE · x-for con datos del servidor. */
+        if (d) Object.assign(this, d, { valores: this.valoresDe(d.parametros), listo: true });
+      },
+
+      /* =================================================================
+         AYUDAS QUE USA EL MARCADO
+         ================================================================= */
+      /* cambiar(id): muestra otra pestaña de la vista (no llama al servidor). */
+      cambiar(id) { this.pestana = id; this.exito = ""; this.error = ""; },
+      /* cuantos(id): cuántos elementos tiene esa pestaña, para el número del botón. */
+      cuantos(id) { return (this[id] || []).length; },
+      /* valoresDe(lista): { clave: valor } para los campos de los parámetros (como texto). */
+      valoresDe(lista) { const v = {}; lista.forEach(p => { v[p.clave] = String(p.valor); }); return v; },
+      /* fechaCorta: "2026-12-08T21:56:12-05:00" → "2026-12-08 21:56". */
+      fechaCorta(f) { return f ? f.slice(0, 10) + " " + f.slice(11, 16) : ""; },
+      /* docentesFiltrados: los docentes cuyo nombre, departamento o cargo contienen lo escrito (sin tildes ni mayúsculas). */
+      get docentesFiltrados() {
+        const normalizar = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+        const f = normalizar(this.filtro).trim();
+        return f ? this.docentes.filter(d => normalizar(d.docente + " " + d.departamento + " " + d.cargo).includes(f)) : this.docentes;
+      },
+      /* tituloFormulario(): "Nueva carrera", "Editar cuenta ana@…", etc. */
+      tituloFormulario() {
+        const f = this.formulario, nombres = { carrera: ["Nueva carrera", "Editar carrera "], usuario: ["Nueva cuenta", "Editar cuenta "], docente: ["Nuevo docente", "Editar docente "] };
+        const clave = { carrera: "sigla", usuario: "correo", docente: "docente" }[f.tipo];
+        return f.nuevo ? nombres[f.tipo][0] : nombres[f.tipo][1] + f.datos[clave];
+      },
+
+      /* =================================================================
+         ACCIÓN · Botón "Guardar" de un parámetro (o Enter en su campo)
+         ================================================================= */
+      async guardarParametro(p) {
+        if (this.ocupado || !this.puedeEditar) return;
+        /* PASO 1 · ALPINE · en espera: "Guardando…" en la fila de ese parámetro. */
+        this.ocupado = "parametro";
+        this.pedida = p.clave;
+        this.error = "";
+        this.exito = "";
+        let d = null;
+        try {
+          /* PASO 2 · 📡 → SERVIDOR: Configuracion.js → configGuardarParametro(clave, valor). Valida y escribe su fila en Parametros.
+             Sheet: 📥 Usuarios, Parametros · 📤 Parametros · 🔒 candado */
+          const r = await new Promise((listo, mal) => google.script.run
+            .withSuccessHandler(listo)
+            .withFailureHandler(mal)
+            ["configGuardarParametro"](p.clave, this.valores[p.clave]));
+          /* PASO 3 · ⬅ VUELVE con { parametros } o con el motivo del rechazo ("… debe ser un número entero de 1 a 80."). */
+          if (!r || !r.ok) throw new Error((r && r.error) || "Respuesta vacía del servidor.");
+          d = r.datos;
+        } catch (e) { this.error = (e && e.message) || String(e); }
+        finally { this.ocupado = ""; this.pedida = ""; }
+        /* PASO 4 · La tabla se repinta con la lista nueva y sale el aviso verde. ALPINE · x-for con datos del servidor. */
+        if (!d) return;
+        Object.assign(this, { parametros: d.parametros, valores: this.valoresDe(d.parametros) });
+        this.exito = "Se guardó " + p.clave + " = " + d.parametros.find(x => x.clave === p.clave).valor + " h.";
+      },
+
+      /* =================================================================
+         ACCIÓN · Botón "Agregar ciclo" (o Enter en su campo)
+         ================================================================= */
+      async agregarCiclo() {
+        if (this.ocupado || !this.puedeEditar) return;
+        /* PASO 1 · ALPINE · en espera: "Agregando…". */
+        this.ocupado = "ciclo";
+        this.error = "";
+        this.exito = "";
+        const ciclo = this.nuevoCiclo.trim();
+        let d = null;
+        try {
+          /* PASO 2 · 📡 → SERVIDOR: Configuracion.js → configAgregarCiclo(ciclo). Reescribe la columna de Ciclos, ordenada.
+             Sheet: 📥 Usuarios, Ciclos · 📤 Ciclos · 🔒 candado */
+          const r = await new Promise((listo, mal) => google.script.run
+            .withSuccessHandler(listo)
+            .withFailureHandler(mal)
+            ["configAgregarCiclo"](ciclo));
+          /* PASO 3 · ⬅ VUELVE con { ciclos } o con un error ("El ciclo 2027-1 ya existe."). */
+          if (!r || !r.ok) throw new Error((r && r.error) || "Respuesta vacía del servidor.");
+          d = r.datos;
+        } catch (e) { this.error = (e && e.message) || String(e); }
+        finally { this.ocupado = ""; }
+        /* PASO 4 · La tabla de ciclos se repinta; el campo se vacía. ALPINE · x-for con datos del servidor. */
+        if (!d) return;
+        Object.assign(this, { ciclos: d.ciclos, nuevoCiclo: "", exito: "Se agregó el ciclo " + ciclo + "." });
+      },
+
+      /* =================================================================
+         FORMULARIO: "Nueva carrera", "Nueva cuenta", "Nuevo docente", "Editar" y "Cancelar" (no llaman al servidor)
+         ================================================================= */
+      nuevo(tipo) {
+        const vacios = { carrera: { sigla: "", nombre: "", departamento: "" }, usuario: { correo: "", rol: "coordinador", carreras: "", departamento: "" },
+          docente: { docente: "", departamento: "", condicion: "", dedicacion: "", cargo: "", tcOtra: "", noLectivas: "" } };
+        Object.assign(this, { formulario: { tipo, nuevo: true, datos: vacios[tipo] }, error: "", exito: "" });
+      },
+      editar(tipo, fila) {
+        /* Copia de la fila (lo escrito no cambia la tabla hasta que el servidor confirme). "Si" o "SI" se muestran como "Sí". */
+        const datos = Object.assign({}, fila);
+        if (tipo === "docente") datos.tcOtra = /^s[ií]$/i.test(datos.tcOtra) ? "Sí" : /^no$/i.test(datos.tcOtra) ? "No" : "";
+        Object.assign(this, { formulario: { tipo, nuevo: false, datos }, error: "", exito: "" });
+      },
+      cancelar() { Object.assign(this, { formulario: null, error: "" }); },
+      /* Botón "Guardar" del formulario: ➡ SIGUE EN el método del tipo que se está editando, abajo. */
+      guardarFormulario() {
+        const tipo = this.formulario && this.formulario.tipo;
+        if (tipo === "carrera") return this.guardarCarrera();
+        if (tipo === "usuario") return this.guardarUsuario();
+        if (tipo === "docente") return this.guardarDocente();
+      },
+
+      /* =================================================================
+         ACCIÓN · "Guardar" del formulario de carrera
+         ================================================================= */
+      async guardarCarrera() {
+        if (this.ocupado || !this.puedeEditar) return;
+        /* PASO 1 · ALPINE · en espera: "Guardando…" en el formulario. */
+        this.ocupado = "formulario";
+        this.error = "";
+        const f = this.formulario;
+        let d = null;
+        try {
+          /* PASO 2 · 📡 → SERVIDOR: Configuracion.js → configGuardarCarrera(carrera, nueva). Agrega o reescribe su fila en Carreras.
+             Sheet: 📥 Usuarios, Carreras · 📤 Carreras · 🔒 candado */
+          const r = await new Promise((listo, mal) => google.script.run
+            .withSuccessHandler(listo)
+            .withFailureHandler(mal)
+            ["configGuardarCarrera"](JSON.parse(JSON.stringify(f.datos)), f.nuevo));
+          /* PASO 3 · ⬅ VUELVE con { carreras } o con el motivo del rechazo (el formulario sigue abierto). */
+          if (!r || !r.ok) throw new Error((r && r.error) || "Respuesta vacía del servidor.");
+          d = r.datos;
+        } catch (e) { this.error = (e && e.message) || String(e); }
+        finally { this.ocupado = ""; }
+        /* PASO 4 · Cierra el formulario y repinta la tabla. ALPINE · x-for con datos del servidor. */
+        if (!d) return;
+        const sigla = String(f.datos.sigla).trim().toUpperCase();
+        Object.assign(this, { carreras: d.carreras, formulario: null, exito: (f.nuevo ? "Se agregó la carrera " : "Se guardó la carrera ") + sigla + "." });
+      },
+
+      /* =================================================================
+         ACCIÓN · "Guardar" del formulario de cuenta
+         ================================================================= */
+      async guardarUsuario() {
+        if (this.ocupado || !this.puedeEditar) return;
+        /* PASO 1 · ALPINE · en espera: "Guardando…" en el formulario. */
+        this.ocupado = "formulario";
+        this.error = "";
+        const f = this.formulario;
+        let d = null;
+        try {
+          /* PASO 2 · 📡 → SERVIDOR: Configuracion.js → configGuardarUsuario(usuario, nuevo). Agrega o reescribe su fila en Usuarios.
+             Sheet: 📥 Usuarios, Carreras · 📤 Usuarios · 🔒 candado */
+          const r = await new Promise((listo, mal) => google.script.run
+            .withSuccessHandler(listo)
+            .withFailureHandler(mal)
+            ["configGuardarUsuario"](JSON.parse(JSON.stringify(f.datos)), f.nuevo));
+          /* PASO 3 · ⬅ VUELVE con { usuarios } o con el motivo del rechazo (el formulario sigue abierto). */
+          if (!r || !r.ok) throw new Error((r && r.error) || "Respuesta vacía del servidor.");
+          d = r.datos;
+        } catch (e) { this.error = (e && e.message) || String(e); }
+        finally { this.ocupado = ""; }
+        /* PASO 4 · Cierra el formulario y repinta la tabla. ALPINE · x-for con datos del servidor. */
+        if (!d) return;
+        const cuenta = String(f.datos.correo).trim().toLowerCase();
+        Object.assign(this, { usuarios: d.usuarios, formulario: null, exito: (f.nuevo ? "Se agregó la cuenta " : "Se guardó la cuenta ") + cuenta + "." });
+      },
+
+      /* =================================================================
+         ACCIÓN · "Guardar" del formulario de docente
+         ================================================================= */
+      async guardarDocente() {
+        if (this.ocupado || !this.puedeEditar) return;
+        /* PASO 1 · ALPINE · en espera: "Guardando…" en el formulario. */
+        this.ocupado = "formulario";
+        this.error = "";
+        const f = this.formulario;
+        let d = null;
+        try {
+          /* PASO 2 · 📡 → SERVIDOR: Configuracion.js → configGuardarDocente(docente, nuevo). Agrega o reescribe su fila en Docentes.
+             Sheet: 📥 Usuarios, Docentes · 📤 Docentes · 🔒 candado */
+          const r = await new Promise((listo, mal) => google.script.run
+            .withSuccessHandler(listo)
+            .withFailureHandler(mal)
+            ["configGuardarDocente"](JSON.parse(JSON.stringify(f.datos)), f.nuevo));
+          /* PASO 3 · ⬅ VUELVE con { docentes } o con el motivo del rechazo (el formulario sigue abierto). */
+          if (!r || !r.ok) throw new Error((r && r.error) || "Respuesta vacía del servidor.");
+          d = r.datos;
+        } catch (e) { this.error = (e && e.message) || String(e); }
+        finally { this.ocupado = ""; }
+        /* PASO 4 · Cierra el formulario y repinta la tabla. ALPINE · x-for con datos del servidor. */
+        if (!d) return;
+        const nombre = String(f.datos.docente).replace(/\s+/g, " ").trim();
+        Object.assign(this, { docentes: d.docentes, formulario: null, exito: (f.nuevo ? "Se agregó el docente " : "Se guardó el docente ") + nombre + "." });
+      },
+
+      /* =================================================================
+         ACCIÓN · Botón "Quitar" de una cuenta
+         ================================================================= */
+      async quitarUsuario(u) {
+        if (this.ocupado || !this.puedeEditar) return;
+        /* PASO 1 · Confirma: la cuenta dejará de poder entrar. Cancelar = no pasa nada. */
+        if (!confirm("¿Quitar la cuenta " + u.correo + " de la pestaña Usuarios? Ya no podrá entrar al sistema.")) return;
+        /* ALPINE · en espera: "Quitando…" en esa fila. */
+        this.ocupado = "quitar";
+        this.pedida = u.correo;
+        this.error = "";
+        this.exito = "";
+        let d = null;
+        try {
+          /* PASO 2 · 📡 → SERVIDOR: Configuracion.js → configQuitarUsuario(correo). Borra su fila de Usuarios.
+             Sheet: 📥 Usuarios · 🗑 Usuarios · 🔒 candado */
+          const r = await new Promise((listo, mal) => google.script.run
+            .withSuccessHandler(listo)
+            .withFailureHandler(mal)
+            ["configQuitarUsuario"](u.correo));
+          /* PASO 3 · ⬅ VUELVE con { usuarios } o con un error. */
+          if (!r || !r.ok) throw new Error((r && r.error) || "Respuesta vacía del servidor.");
+          d = r.datos;
+        } catch (e) { this.error = (e && e.message) || String(e); }
+        finally { this.ocupado = ""; this.pedida = ""; }
+        /* PASO 4 · La tabla se repinta sin esa cuenta. ALPINE · x-for con datos del servidor. */
+        if (!d) return;
+        Object.assign(this, { usuarios: d.usuarios, exito: "Se quitó la cuenta " + u.correo + "." });
+      }
+    }));
+  });
+</script>

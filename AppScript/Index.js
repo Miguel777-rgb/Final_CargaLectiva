@@ -10,7 +10,7 @@
 
    QUÉ ACCIÓN LLAMA A QUÉ FUNCIÓN
      Abrir la URL de la app ..................... doGet
-       └ pega las tres vistas en la página ........ include (lo usa IndexVista.html al armarse)
+       └ pega las cuatro vistas en la página ...... include (lo usa IndexVista.html al armarse)
      Al cargar la página, "¿quién soy?" ........... indexUsuario
        ⬅ VIENE DE IndexVista.html → Alpine.store("usuario").cargar()
 
@@ -19,8 +19,8 @@
      Sale del código: una prueba de pruebas/logica.test.mjs avisa si este cuadro y el código no coinciden.
 
    Apps Script no admite un .js y un .html con el mismo nombre: por eso cada vista se llama
-   <Nombre>Vista.html y su servidor <Nombre>.js. Este archivo no usa nada de PlanDeCiclo.js ni de
-   CargaDocente.js, y ellos tampoco lo usan.
+   <Nombre>Vista.html y su servidor <Nombre>.js. Este archivo no usa nada de PlanDeCiclo.js, CargaDocente.js
+   ni Configuracion.js, y ellos tampoco lo usan.
    ===================================================================== */
 
 /** Dominio de las cuentas que pueden entrar. */
@@ -34,7 +34,7 @@ var INDEX_DOMINIO = "@ulasalle.edu.pe";
  */
 function doGet() {
   /* PASO 1 · Se toma IndexVista.html como plantilla: sus marcas <?!= include("…") ?> se ejecutan aquí, en el
-     servidor, y pegan InicioVista, PlanDeCicloVista y CargaDocenteVista dentro (ver include, abajo). */
+     servidor, y pegan InicioVista, PlanDeCicloVista, CargaDocenteVista y ConfiguracionVista dentro (ver include, abajo). */
   return HtmlService.createTemplateFromFile("IndexVista").evaluate()
     /* PASO 2 · Título de la pestaña del navegador y ajuste para móviles. ↩ RESPUESTA: un solo HTML con todo. */
     .setTitle("SISCargaLectiva · Universidad La Salle")
@@ -43,8 +43,8 @@ function doGet() {
 
 /**
  * Contenido de otro .html del proyecto, para pegarlo dentro de IndexVista.html.
- * ⬅ VIENE DE: las marcas <?!= include("InicioVista") ?> (y las otras dos) de IndexVista.html, durante doGet.
- * @param {string} nombre "InicioVista", "PlanDeCicloVista" o "CargaDocenteVista".
+ * ⬅ VIENE DE: las marcas <?!= include("InicioVista") ?> (y las otras tres) de IndexVista.html, durante doGet.
+ * @param {string} nombre "InicioVista", "PlanDeCicloVista", "CargaDocenteVista" o "ConfiguracionVista".
  * @returns {string}
  */
 function include(nombre) {
