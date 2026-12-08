@@ -12,18 +12,6 @@ preguntas.md
 client_secret*.json
 credentials*.json
 
-# --- Backend: Java / Maven / Spring Boot ---
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
-*.class
-*.log
-hs_err_pid*
-replay_pid*
-HELP.md
-backend/src/main/resources/application-local.*
-
 # --- Frontend (Node / Vite / Angular / Apps Script) ---
 node_modules/
 dist/
