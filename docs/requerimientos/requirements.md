@@ -368,11 +368,28 @@ Fuente: `instrucciones.md` y las confirmaciones del equipo durante la ejecución
 | Sheet | Pestañas Usuarios, Ciclos, Carreras, Docentes (migrada de "Docentes - General": nombre completo y sigla del departamento), Planes, Cargas y Bloqueos. Las pestañas anteriores se borraron después de una copia de respaldo del libro en Drive. Los planes y las cargas se vuelven a ingresar desde la aplicación. |
 | Eliminado | Relectura de Excel desde Drive, tablero de avance, plantilla, `.xlsx` y selección de hoja, arrastrar y soltar, rejilla de pegado, copias de recuperación y autoguardado, Borrador, comparación de versiones, derivación, reemplazo de docente, pendiente internacional, menú y paneles del Sheet, mapa de la GUI y documento de arquitectura. |
 
+### 10.2 Decisiones de la entrega final [2026-12-08]
+
+Fuente: la consigna de la entrega final (rúbrica: CU completos y acordes a la implementación, aplicación sin errores, Alpine.js, código organizado, proyecto compartido, y 4 puntos por un aplicativo **configurable**: crear instancias nuevas y editar parámetros relevantes) y las respuestas del equipo en el chat de ese día.
+
+| Tema | Decisión |
+|---|---|
+| Solo Apps Script | Se borra el backend REST de Spring Boot (`backend/`) y la vista "Parámetros" que lo consumía con `UrlFetchApp`: sus parámetros vivían en memoria y ninguna regla los usaba. Se quita el permiso `script.external_request`. |
+| Configuración (CU-003) | Vista "Configuración" (`Configuracion.js` y `ConfiguracionVista.html`, prefijo `config`) que lee y escribe pestañas del Sheet: parámetros de horas de las reglas A07–A15 (pestaña nueva **Parametros**: `clave`, `valor`, `descripcion`, `usuario`, `fecha`; la crea el primer guardado), y altas o ediciones de Ciclos, Carreras, Usuarios (también quitar) y Docentes. La sigla, el correo y el nombre del docente no se cambian. |
+| Quién configura | **Solo el Director de departamento**; el Coordinador de carrera ve la configuración en solo lectura. Nadie cambia su propio rol ni quita su propia cuenta. |
+| Parámetros de horas | `HORAS_MAX_DOCENTE` 40 (A07), `HORAS_MAX_TC_OTRA_UNIV` 16 (A08), `HORAS_MAX_ORDINARIO` 24 (A09), `HORAS_MIN_TP` 8 (A10), `HORAS_AVISO_CARGO` 20 y `HORAS_MAX_CARGO` 24 (A12), `HORAS_TC_TOTAL` 40 (A15). Enteros de 1 a 80; el aviso de A12 no supera su máximo. `cargaGuardar` y `cargaRestaurar` los leen de la pestaña; sin pestaña o sin valor, usan los de siempre. El bloqueo sigue fijo en 30 minutos (RF-061). |
+| Instancia nueva | Un ciclo agregado en Configuración queda ordenado en la pestaña Ciclos y, si es el más reciente, es el que abren por defecto CU-001 y CU-002. Las vistas de los CU vuelven a pedir su tabla cada vez que se muestran sin nada abierto, así que lo agregado aparece sin recargar la página. |
+| Página principal | Inicio con tres botones: "Registrar plan de ciclo", "Carga docente" y "Configuración"; la barra superior también tiene "Configuración". |
+| Documentos | Nuevo `docs/CU/CU - 003 - Configurar el sistema.docx`, con el formato de CU-001 y CU-002. CU-001 y CU-002 nombran el botón "Configuración" en el paso 6; CU-002 aclara que escribe las reglas con los valores por defecto de los parámetros. Los documentos son la referencia de la interfaz: los avisos con cita usan comillas simples dentro de las dobles ("HT no reconocido: '<texto>'") y la confirmación de restaurar una carga desde la edición siempre dice "Perderás los cambios sin guardar.". |
+
 ---
 
 ## 11. Requisitos de fases futuras (referencia)
 
 ### 11.1 Administrar ciclos (Administrador)
+
+> **Implementado en CU-003 [2026-12-08]** por el Director de departamento (no hay rol Administrador): agregar ciclos, y también carreras, cuentas, docentes y los parámetros de horas. Ver la sección 10.2.
+
 - Crear ciclos (p. ej. `2027-1`) y actualizar sus datos. **[D]**
 
 ### 11.2 CU-002: Carga de Docentes (Director de departamento) [P82–P90]

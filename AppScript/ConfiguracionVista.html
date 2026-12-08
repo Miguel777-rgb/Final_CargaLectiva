@@ -71,7 +71,7 @@
   <!-- CICLOS: "Agregar ciclo" → agregarCiclo() → configAgregarCiclo.
        ALPINE · x-for con datos del servidor: x-for="c in ciclos". ALPINE · en espera: "Agregando…". -->
   <div class="panel" x-show="listo && pestana === 'ciclos'">
-    <p class="suave">El último ciclo de la lista es el que abren por defecto "Registrar plan de ciclo" y "Carga docente".</p>
+    <p class="suave">El último ciclo de la lista es el que se abre por defecto en el plan de ciclo y en la carga docente.</p>
     <div class="fila" x-show="puedeEditar">
       <input x-model="nuevoCiclo" placeholder="Nuevo ciclo, por ejemplo 2027-1" @keydown.enter="agregarCiclo()">
       <button class="primario" :disabled="!!ocupado" @click="agregarCiclo()" x-text="ocupado === 'ciclo' ? 'Agregando…' : 'Agregar ciclo'"></button>
