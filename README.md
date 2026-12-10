@@ -126,7 +126,6 @@ Solo sirve la vista previa local en `http://127.0.0.1:8765/?usuario=<correo>`.
 ## Documentación
 
 - [docs/mapa-interactivo.html](docs/mapa-interactivo.html): mapa interactivo para abrir en el navegador. Cubre la carcasa, CU-001 y CU-002 (todavía no la vista Configuración). Eliges un botón de la app y lees, de arriba abajo, lo que pasa en la pantalla, en el servidor y en el Google Sheet, con el código real y un recorrido animado paso a paso. También trae las 7 pestañas del Sheet con qué funciones las leen, escriben o borran, una simulación de versiones y bloqueos con dos coordinadores, 71 preguntas en lenguaje sencillo con enlaces al paso exacto del código (también por qué en el editor de Apps Script los `.js` se ven como `.gs`) y cómo se publica un cambio. Los pasos y las marcas salen de los comentarios del código: si cambias `AppScript/`, ejecuta `python3 docs/actualizar-mapa.py`.
-- [instrucciones.md](instrucciones.md): qué se simplificó en noviembre, por qué y con qué decisiones (la entrega final, con la Configuración, está en la sección 10.2 de `requirements.md`).
 - [docs/CU/](docs/CU/): CU-001, CU-002 y CU-003 en Word.
 - [docs/requerimientos/requirements.md](docs/requerimientos/requirements.md): requisitos, decisiones del equipo y lo que quedó fuera de alcance.
 - [docs/QA/Checklist.md](docs/QA/Checklist.md): criterios que debe cumplir cada caso de uso.

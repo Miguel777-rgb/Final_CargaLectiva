@@ -7,10 +7,10 @@
 | Versión del documento | 2.1 |
 | Fecha | 2026-11-05 |
 | Fase actual | **Versión simplificada: CU-001 Registrar plan de ciclo y CU-002 Carga docente** |
-| Fuentes | `docs/feedback/transcripcion.md` (clase del docente), `docs/feedback/flujobasico.md` (1.ª revisión), `docs/feedback/flujosalternativos.md` (2.ª revisión), `docs/CU/CUs-Carga lectiva.png` (diagrama de CU), `docs/QA/Checklist.md`, `docs/archivos/*.xlsx` (datos reales), `instrucciones.md` (simplificación) |
+| Fuentes | `docs/feedback/transcripcion.md` (clase del docente), `docs/feedback/flujobasico.md` (1.ª revisión), `docs/feedback/flujosalternativos.md` (2.ª revisión), `docs/CU/CUs-Carga lectiva.png` (diagrama de CU), `docs/QA/Checklist.md`, `docs/archivos/*.xlsx` (datos reales) |
 | Decisiones del equipo | Resumidas en la sección 10. El detalle P01–P45 está en `preguntas.md` (archivo local, excluido del repositorio por `.gitignore`). Las decisiones del 2026-09-29, que llevan la etiqueta **[2026-09-29]**, solo constan en la sección 10. Las de la simplificación llevan **[2026-11-03]** y están en la sección 10.1. |
 | Cambios de la v1.1 | Stack en Google Apps Script con los `.xlsx` de Drive como fuente de datos (sección 9 y 10); sección 8 alineada con CU-001 v4.0, que interpreta el contenido en vez de validarlo; nuevas preguntas abiertas Q15 y Q16. |
-| Cambios de la v2.0 | Simplificación de la aplicación al mínimo de los CU (`instrucciones.md`): lo eliminado queda marcado **Fuera de alcance [2026-11-03]**, sin borrar su texto; los requisitos que cambiaron se reescriben; nueva sección 10.1 con las decisiones; CU-002 pasa a estar implementado, por carrera. |
+| Cambios de la v2.0 | Simplificación de la aplicación al mínimo de los CU [2026-11-03]: lo eliminado queda marcado **Fuera de alcance [2026-11-03]**, sin borrar su texto; los requisitos que cambiaron se reescriben; nueva sección 10.1 con las decisiones; CU-002 pasa a estar implementado, por carrera. |
 | Cambios de la v2.1 | Formato de los CU en Word: la respuesta del sistema en la misma fila que la acción del actor, el retorno de cada flujo como último paso numerado de su tabla y las citas entre comillas dobles en lugar de «» (sección 10, "Tablas de flujo de los CU") **[2026-11-05]**. |
 
 > **Regla de lectura.** Cada requisito indica su fuente: **[D]** docente (transcripción o revisiones), **[P##]** decisión del equipo registrada en `preguntas.md`, **[X]** hallazgo en los archivos `.xlsx`. Lo que no tiene fuente confirmada figura en la sección 15, *Preguntas abiertas*, y no se implementa hasta resolverse.
@@ -347,7 +347,7 @@ Los códigos P## remiten a `preguntas.md` (archivo local). Las decisiones marcad
 
 ### 10.1 Decisiones de la simplificación [2026-11-03]
 
-Fuente: `instrucciones.md` y las confirmaciones del equipo durante la ejecución.
+Fuente: el plan de simplificación del equipo y sus confirmaciones durante la ejecución.
 
 | Tema | Decisión |
 |---|---|
